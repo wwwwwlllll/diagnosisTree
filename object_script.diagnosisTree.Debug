@@ -12,6 +12,8 @@ debug/projectmanager.o
 debug/propertypanel.o
 debug/qualitativeanalysis.o
 debug/qualitativeanalysisdialog.o
+debug/quantitativeanalysis.o
+debug/quantitativeanalysisdialog.o
 debug/symbollibraryitem.o
 debug/symbollibrarypanel.o
 debug/widget.o
@@ -25,6 +27,8 @@ debug/moc_projectmanager.o
 debug/moc_propertypanel.o
 debug/moc_qualitativeanalysis.o
 debug/moc_qualitativeanalysisdialog.o
+debug/moc_quantitativeanalysis.o
+debug/moc_quantitativeanalysisdialog.o
 debug/moc_symbollibraryitem.o
 debug/moc_symbollibrarypanel.o
 debug/moc_widget.o

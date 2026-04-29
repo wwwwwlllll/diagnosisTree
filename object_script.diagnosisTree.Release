@@ -12,6 +12,8 @@ release/projectmanager.o
 release/propertypanel.o
 release/qualitativeanalysis.o
 release/qualitativeanalysisdialog.o
+release/quantitativeanalysis.o
+release/quantitativeanalysisdialog.o
 release/symbollibraryitem.o
 release/symbollibrarypanel.o
 release/widget.o
@@ -25,6 +27,8 @@ release/moc_projectmanager.o
 release/moc_propertypanel.o
 release/moc_qualitativeanalysis.o
 release/moc_qualitativeanalysisdialog.o
+release/moc_quantitativeanalysis.o
+release/moc_quantitativeanalysisdialog.o
 release/moc_symbollibraryitem.o
 release/moc_symbollibrarypanel.o
 release/moc_widget.o

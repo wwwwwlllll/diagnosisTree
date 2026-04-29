@@ -17,6 +17,8 @@
 #include <QComboBox>
 #include <QScrollArea>
 #include <QStackedWidget>
+#include <QListWidget>
+#include <QListWidgetItem>
 #include <QChart>
 #include <QChartView>
 #include <QBarSeries>
