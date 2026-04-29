@@ -734,12 +734,12 @@ void QualitativeAnalysisDialog::onExportToPdf()
 
 bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
 {
-    QPrinter printer(QPrinter::HighResolution);
+    QPrinter printer(QPrinter::PrinterResolution);
     printer.setOutputFormat(QPrinter::PdfFormat);
     printer.setOutputFileName(filePath);
     printer.setPageSize(QPrinter::A4);
     printer.setPageOrientation(QPageLayout::Portrait);
-    printer.setPageMargins(QMarginsF(20, 20, 20, 20), QPageLayout::Millimeter);
+    printer.setPageMargins(QMarginsF(20, 25, 20, 20), QPageLayout::Millimeter);
     
     QPainter painter;
     if (!painter.begin(&printer)) {
@@ -748,87 +748,174 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
     
     int pageWidth = printer.width();
     int pageHeight = printer.height();
-    int margin = 50;
-    int contentWidth = pageWidth - 2 * margin;
-    int currentY = margin;
     
-    QFont titleFont("Arial", 18, QFont::Bold);
-    QFont sectionFont("Arial", 14, QFont::Bold);
-    QFont subsectionFont("Arial", 12, QFont::Bold);
-    QFont normalFont("Arial", 10);
-    QFont smallFont("Arial", 9);
+    double mmToPx = pageWidth / 170.0;
     
-    painter.setFont(titleFont);
-    painter.drawText(margin, currentY, contentWidth, 50, 
-        Qt::AlignCenter | Qt::TextWordWrap, 
-        tr("FTA 定性分析报告"));
-    currentY += 60;
+    int marginX = static_cast<int>(20 * mmToPx);
+    int marginY = static_cast<int>(25 * mmToPx);
+    int contentWidth = pageWidth - 2 * marginX;
+    int currentY = marginY;
     
-    painter.setFont(smallFont);
-    painter.drawText(margin, currentY, contentWidth, 20, 
-        Qt::AlignRight | Qt::TextWordWrap,
-        tr("生成时间: %1").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss")));
-    currentY += 30;
+    QFont titleFont("Microsoft YaHei", static_cast<int>(16 * mmToPx / 3.0), QFont::Bold);
+    QFont sectionFont("Microsoft YaHei", static_cast<int>(12 * mmToPx / 3.0), QFont::Bold);
+    QFont subsectionFont("Microsoft YaHei", static_cast<int>(11 * mmToPx / 3.0), QFont::Bold);
+    QFont normalFont("Microsoft YaHei", static_cast<int>(10 * mmToPx / 3.0));
+    QFont smallFont("Microsoft YaHei", static_cast<int>(9 * mmToPx / 3.0));
+    QFont tableHeaderFont("Microsoft YaHei", static_cast<int>(9 * mmToPx / 3.0), QFont::Bold);
     
-    if (m_project) {
-        painter.setFont(normalFont);
-        painter.drawText(margin, currentY, contentWidth, 20, 
-            Qt::AlignLeft | Qt::TextWordWrap,
-            tr("项目名称: %1").arg(m_project->name()));
-        currentY += 25;
-        
-        if (!m_project->equipmentName().isEmpty()) {
-            painter.drawText(margin, currentY, contentWidth, 20, 
-                Qt::AlignLeft | Qt::TextWordWrap,
-                tr("设备名称: %1").arg(m_project->equipmentName()));
-            currentY += 25;
-        }
-    }
-    
-    painter.setPen(QPen(Qt::black, 2));
-    painter.drawLine(margin, currentY, pageWidth - margin, currentY);
-    currentY += 20;
+    int lineHeight = static_cast<int>(8 * mmToPx);
+    int sectionSpacing = static_cast<int>(5 * mmToPx);
+    int tableRowHeight = static_cast<int>(8 * mmToPx);
+    int chartBarHeight = static_cast<int>(7 * mmToPx);
+    int chartBarSpacing = static_cast<int>(3 * mmToPx);
     
     auto checkPageBreak = [&](int requiredHeight) {
-        if (currentY + requiredHeight > pageHeight - margin) {
+        if (currentY + requiredHeight > pageHeight - marginY - static_cast<int>(15 * mmToPx)) {
             printer.newPage();
-            currentY = margin;
+            currentY = marginY;
             return true;
         }
         return false;
     };
     
     auto drawSectionTitle = [&](const QString &title) {
-        checkPageBreak(50);
+        checkPageBreak(static_cast<int>(15 * mmToPx));
         painter.setFont(sectionFont);
-        painter.setPen(QPen(QColor(0, 80, 160), 2));
-        painter.drawText(margin, currentY, contentWidth, 30, 
-            Qt::AlignLeft | Qt::TextWordWrap, title);
-        currentY += 35;
+        painter.setPen(QPen(QColor(0, 80, 160), static_cast<int>(0.5 * mmToPx)));
+        
+        int titleHeight = static_cast<int>(10 * mmToPx);
+        painter.drawText(marginX, currentY, contentWidth, titleHeight, 
+            Qt::AlignLeft | Qt::AlignVCenter, title);
+        currentY += titleHeight + sectionSpacing;
+        
+        painter.setPen(QPen(QColor(200, 200, 200), static_cast<int>(0.2 * mmToPx)));
+        painter.drawLine(marginX, currentY, marginX + contentWidth, currentY);
+        currentY += static_cast<int>(2 * mmToPx);
+        
         painter.setPen(QPen(Qt::black, 1));
         painter.setFont(normalFont);
     };
     
     auto drawSubsectionTitle = [&](const QString &title) {
-        checkPageBreak(40);
+        checkPageBreak(static_cast<int>(12 * mmToPx));
         painter.setFont(subsectionFont);
         painter.setPen(QPen(QColor(60, 60, 60), 1));
-        painter.drawText(margin + 10, currentY, contentWidth - 10, 25, 
-            Qt::AlignLeft | Qt::TextWordWrap, title);
-        currentY += 30;
+        
+        int titleHeight = static_cast<int>(8 * mmToPx);
+        painter.drawText(marginX + static_cast<int>(5 * mmToPx), currentY, 
+            contentWidth - static_cast<int>(5 * mmToPx), titleHeight, 
+            Qt::AlignLeft | Qt::AlignVCenter, title);
+        currentY += titleHeight + static_cast<int>(3 * mmToPx);
+        
         painter.setPen(QPen(Qt::black, 1));
         painter.setFont(normalFont);
     };
     
-    auto drawParagraph = [&](const QString &text, int indent = 0) {
-        checkPageBreak(40);
+    auto drawParagraph = [&](const QString &text, int indentPx = 0) {
+        checkPageBreak(static_cast<int>(15 * mmToPx));
         painter.setFont(normalFont);
-        QRect textRect(margin + indent, currentY, contentWidth - indent, 1000);
+        
+        QRect textRect(marginX + indentPx, currentY, contentWidth - indentPx, 
+            static_cast<int>(50 * mmToPx));
         QRect boundingRect = painter.boundingRect(textRect, 
             Qt::TextWordWrap | Qt::AlignLeft, text);
         painter.drawText(boundingRect, Qt::TextWordWrap | Qt::AlignLeft, text);
-        currentY = boundingRect.bottom() + 10;
+        currentY = boundingRect.bottom() + lineHeight / 2;
     };
+    
+    auto drawTableRow = [&](int y, const QList<int> &colWidths, 
+        const QStringList &texts, bool isHeader = false, 
+        const QList<QColor> &textColors = QList<QColor>()) {
+        
+        int x = marginX;
+        for (int i = 0; i < colWidths.size(); ++i) {
+            int width = colWidths[i];
+            
+            if (isHeader) {
+                painter.setBrush(QBrush(QColor(220, 230, 240)));
+            } else if (i == 0 && !isHeader) {
+                if ((y - currentY) / tableRowHeight % 2 == 0) {
+                    painter.setBrush(QBrush(QColor(248, 248, 248)));
+                } else {
+                    painter.setBrush(Qt::NoBrush);
+                }
+            }
+            
+            painter.setPen(QPen(Qt::black, static_cast<int>(0.1 * mmToPx)));
+            painter.drawRect(x, y, width, tableRowHeight);
+            painter.setBrush(Qt::NoBrush);
+            
+            if (i < texts.size()) {
+                if (isHeader) {
+                    painter.setFont(tableHeaderFont);
+                } else {
+                    painter.setFont(normalFont);
+                }
+                
+                if (i < textColors.size() && textColors[i].isValid()) {
+                    painter.setPen(QPen(textColors[i], 1));
+                } else {
+                    painter.setPen(QPen(Qt::black, 1));
+                }
+                
+                int alignment = Qt::AlignVCenter;
+                if (i == 0 || i == 2 || i == 3) {
+                    alignment |= Qt::AlignHCenter;
+                } else {
+                    alignment |= Qt::AlignLeft;
+                }
+                
+                int padding = static_cast<int>(1 * mmToPx);
+                painter.drawText(x + padding, y, width - 2 * padding, tableRowHeight, 
+                    alignment | Qt::TextSingleLine, texts[i]);
+            }
+            
+            x += width;
+        }
+    };
+    
+    painter.setFont(titleFont);
+    painter.setPen(QPen(QColor(0, 50, 100), 2));
+    
+    int titleHeight = static_cast<int>(15 * mmToPx);
+    painter.drawText(marginX, currentY, contentWidth, titleHeight, 
+        Qt::AlignCenter | Qt::AlignVCenter, 
+        tr("FTA 定性分析报告"));
+    currentY += titleHeight + static_cast<int>(3 * mmToPx);
+    
+    painter.setPen(QPen(QColor(180, 180, 180), static_cast<int>(0.3 * mmToPx)));
+    painter.drawLine(marginX, currentY, marginX + contentWidth, currentY);
+    currentY += static_cast<int>(5 * mmToPx);
+    
+    painter.setFont(smallFont);
+    painter.setPen(QPen(QColor(100, 100, 100), 1));
+    
+    QString dateText = tr("生成时间: %1").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss"));
+    painter.drawText(marginX, currentY, contentWidth, lineHeight, 
+        Qt::AlignRight, dateText);
+    currentY += lineHeight;
+    
+    if (m_project) {
+        painter.setFont(normalFont);
+        painter.setPen(QPen(Qt::black, 1));
+        
+        QString projectText = tr("项目名称: %1").arg(m_project->name());
+        painter.drawText(marginX, currentY, contentWidth, lineHeight, 
+            Qt::AlignLeft, projectText);
+        currentY += lineHeight;
+        
+        if (!m_project->equipmentName().isEmpty()) {
+            QString equipText = tr("设备名称: %1").arg(m_project->equipmentName());
+            painter.drawText(marginX, currentY, contentWidth, lineHeight, 
+                Qt::AlignLeft, equipText);
+            currentY += lineHeight;
+        }
+    }
+    
+    currentY += static_cast<int>(5 * mmToPx);
+    painter.setPen(QPen(QColor(180, 180, 180), static_cast<int>(0.3 * mmToPx)));
+    painter.drawLine(marginX, currentY, marginX + contentWidth, currentY);
+    currentY += static_cast<int>(8 * mmToPx);
     
     drawSectionTitle(tr("一、执行摘要"));
     
@@ -856,92 +943,65 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
             "⚠ 重要警告: 发现 %1 个1阶割集（单点故障）！"
             "这些事件单独发生即可导致顶事件，需要立即关注。")
             .arg(firstOrderCount);
+        
+        painter.setPen(QPen(QColor(200, 0, 0), 1));
         drawParagraph(warning);
+        painter.setPen(QPen(Qt::black, 1));
     }
     
     drawSectionTitle(tr("二、最小割集清单"));
     
     drawParagraph(
         "最小割集是导致顶事件发生的最小底事件集合。"
-        "阶数越小，风险越高。");
+        "阶数越小，风险越高。1阶割集表示单点故障，风险等级为高。");
     
-    checkPageBreak(100);
+    checkPageBreak(static_cast<int>(30 * mmToPx));
     
-    int tableStartY = currentY;
-    int col1Width = 60;
-    int col2Width = (contentWidth - col1Width - 80 - 80);
-    int col3Width = 80;
-    int col4Width = 80;
-    int rowHeight = 30;
+    QList<int> colWidths;
+    int col1 = static_cast<int>(15 * mmToPx);
+    int col2 = static_cast<int>(70 * mmToPx);
+    int col3 = static_cast<int>(20 * mmToPx);
+    int col4 = static_cast<int>(65 * mmToPx);
+    colWidths << col1 << col2 << col3 << col4;
     
-    painter.setBrush(QBrush(QColor(220, 230, 240)));
-    painter.setPen(QPen(Qt::black, 1));
-    painter.drawRect(margin, tableStartY, col1Width, rowHeight);
-    painter.drawRect(margin + col1Width, tableStartY, col2Width, rowHeight);
-    painter.drawRect(margin + col1Width + col2Width, tableStartY, col3Width, rowHeight);
-    painter.drawRect(margin + col1Width + col2Width + col3Width, tableStartY, col4Width, rowHeight);
-    
-    painter.setFont(subsectionFont);
-    painter.drawText(margin, tableStartY, col1Width, rowHeight, 
-        Qt::AlignCenter, tr("阶数"));
-    painter.drawText(margin + col1Width, tableStartY, col2Width, rowHeight, 
-        Qt::AlignCenter, tr("包含的底事件"));
-    painter.drawText(margin + col1Width + col2Width, tableStartY, col3Width, rowHeight, 
-        Qt::AlignCenter, tr("风险等级"));
-    painter.drawText(margin + col1Width + col2Width + col3Width, tableStartY, col4Width, rowHeight, 
-        Qt::AlignCenter, tr("备注"));
-    
-    currentY = tableStartY + rowHeight;
-    painter.setFont(normalFont);
-    painter.setBrush(Qt::NoBrush);
+    QStringList headerTexts;
+    headerTexts << tr("阶数") << tr("包含的底事件") << tr("风险等级") << tr("备注");
+    drawTableRow(currentY, colWidths, headerTexts, true);
+    currentY += tableRowHeight;
     
     int displayCount = qMin(20, m_analysisResult.minimalCutSets.size());
     for (int i = 0; i < displayCount; ++i) {
         const MinimalCutSet &cutSet = m_analysisResult.minimalCutSets[i];
         
-        if (checkPageBreak(rowHeight + 10)) {
-            tableStartY = currentY - rowHeight;
+        if (checkPageBreak(tableRowHeight + static_cast<int>(5 * mmToPx))) {
+            drawTableRow(currentY, colWidths, headerTexts, true);
+            currentY += tableRowHeight;
         }
         
-        if (i % 2 == 0) {
-            painter.setBrush(QBrush(QColor(248, 248, 248)));
-        } else {
-            painter.setBrush(Qt::NoBrush);
-        }
+        QStringList rowTexts;
+        rowTexts << QString::number(cutSet.order);
+        rowTexts << cutSet.basicEventNames.join("、");
+        rowTexts << cutSet.riskLevel;
+        rowTexts << (cutSet.order <= 2 ? cutSet.remarks : "");
         
-        painter.drawRect(margin, currentY, col1Width, rowHeight);
-        painter.drawRect(margin + col1Width, currentY, col2Width, rowHeight);
-        painter.drawRect(margin + col1Width + col2Width, currentY, col3Width, rowHeight);
-        painter.drawRect(margin + col1Width + col2Width + col3Width, currentY, col4Width, rowHeight);
-        
-        painter.setBrush(Qt::NoBrush);
-        
-        painter.drawText(margin, currentY, col1Width, rowHeight, 
-            Qt::AlignCenter, QString::number(cutSet.order));
-        
-        QString eventsText = cutSet.basicEventNames.join("、");
-        painter.drawText(margin + col1Width + 5, currentY, col2Width - 10, rowHeight, 
-            Qt::AlignVCenter | Qt::TextWordWrap, eventsText);
-        
+        QList<QColor> textColors;
+        textColors << QColor();
+        textColors << QColor();
         if (cutSet.riskLevel == "高") {
-            painter.setPen(QPen(QColor(200, 0, 0), 1));
+            textColors << QColor(200, 0, 0);
         } else if (cutSet.riskLevel == "中") {
-            painter.setPen(QPen(QColor(200, 150, 0), 1));
+            textColors << QColor(200, 150, 0);
         } else {
-            painter.setPen(QPen(QColor(0, 150, 0), 1));
+            textColors << QColor(0, 150, 0);
         }
-        painter.drawText(margin + col1Width + col2Width, currentY, col3Width, rowHeight, 
-            Qt::AlignCenter, cutSet.riskLevel);
-        painter.setPen(QPen(Qt::black, 1));
+        textColors << QColor();
         
-        painter.drawText(margin + col1Width + col2Width + col3Width + 5, currentY, 
-            col4Width - 10, rowHeight, Qt::AlignVCenter | Qt::TextWordWrap, cutSet.remarks);
-        
-        currentY += rowHeight;
+        drawTableRow(currentY, colWidths, rowTexts, false, textColors);
+        currentY += tableRowHeight;
     }
     
     if (m_analysisResult.minimalCutSets.size() > 20) {
-        currentY += 10;
+        currentY += lineHeight;
         drawParagraph(QString("... 还有 %1 个割集未显示，请查看软件界面获取完整列表。")
             .arg(m_analysisResult.minimalCutSets.size() - 20));
     }
@@ -950,16 +1010,10 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
     
     drawParagraph(
         "结构重要度基于最小割集计算，反映了各底事件对顶事件的影响程度。"
-        "阶数越小、出现频率越高的事件，重要度越高。");
+        "阶数越小、出现频率越高的事件，重要度越高。综合分值 = Σ(1/阶数)");
     
     if (!m_analysisResult.importanceResults.isEmpty()) {
-        checkPageBreak(80);
-        
-        int chartTop = currentY;
-        int chartHeight = 250;
-        int chartWidth = contentWidth;
-        int barHeight = 25;
-        int barSpacing = 8;
+        checkPageBreak(static_cast<int>(80 * mmToPx));
         
         int barCount = qMin(8, m_analysisResult.importanceResults.size());
         double maxScore = 0;
@@ -970,21 +1024,27 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
         }
         if (maxScore < 0.1) maxScore = 1.0;
         
-        int labelWidth = 150;
-        int barAreaWidth = chartWidth - labelWidth - 60;
+        int chartTop = currentY;
+        int chartTitleHeight = static_cast<int>(10 * mmToPx);
+        int labelWidth = static_cast<int>(35 * mmToPx);
+        int valueWidth = static_cast<int>(15 * mmToPx);
+        int barAreaWidth = contentWidth - labelWidth - valueWidth - static_cast<int>(5 * mmToPx);
         
-        painter.setPen(QPen(Qt::black, 1));
         painter.setFont(subsectionFont);
-        painter.drawText(margin, chartTop, chartWidth, 30, 
+        painter.setPen(QPen(Qt::black, 1));
+        painter.drawText(marginX, chartTop, contentWidth, chartTitleHeight, 
             Qt::AlignCenter, tr("Top %1 底事件结构重要度分布").arg(barCount));
+        
+        currentY = chartTop + chartTitleHeight + static_cast<int>(3 * mmToPx);
         
         painter.setFont(normalFont);
         for (int i = 0; i < barCount; ++i) {
             const StructuralImportanceResult &result = m_analysisResult.importanceResults[i];
-            int barY = chartTop + 40 + i * (barHeight + barSpacing);
+            int barY = currentY + i * (chartBarHeight + chartBarSpacing);
             
             QString label = QString("#%1 %2").arg(result.rank).arg(result.eventName);
-            painter.drawText(margin, barY, labelWidth - 10, barHeight, 
+            painter.setPen(QPen(Qt::black, 1));
+            painter.drawText(marginX, barY, labelWidth - static_cast<int>(2 * mmToPx), chartBarHeight, 
                 Qt::AlignRight | Qt::AlignVCenter, label);
             
             double ratio = result.importanceScore / maxScore;
@@ -997,16 +1057,18 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
             else barColor = QColor(150, 200, 255);
             
             painter.setBrush(QBrush(barColor));
-            painter.setPen(QPen(Qt::black, 1));
-            painter.drawRect(margin + labelWidth, barY, barLength, barHeight);
+            painter.setPen(QPen(Qt::black, static_cast<int>(0.1 * mmToPx)));
+            painter.drawRect(marginX + labelWidth, barY, barLength, chartBarHeight);
             
             painter.setBrush(Qt::NoBrush);
-            painter.drawText(margin + labelWidth + barLength + 10, barY, 80, barHeight, 
+            painter.setPen(QPen(Qt::black, 1));
+            painter.drawText(marginX + labelWidth + barAreaWidth + static_cast<int>(2 * mmToPx), 
+                barY, valueWidth, chartBarHeight, 
                 Qt::AlignLeft | Qt::AlignVCenter, 
                 QString::number(result.importanceScore, 'f', 2));
         }
         
-        currentY = chartTop + 40 + barCount * (barHeight + barSpacing) + 20;
+        currentY = currentY + barCount * (chartBarHeight + chartBarSpacing) + static_cast<int>(8 * mmToPx);
     }
     
     drawSectionTitle(tr("四、薄弱环节与改进建议"));
@@ -1026,7 +1088,10 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
                         .arg(info.eventName)
                         .arg(info.importanceScore, 0, 'f', 2)
                         .arg(info.suggestion);
-                    drawParagraph(itemText, 10);
+                    
+                    painter.setPen(QPen(QColor(200, 0, 0), 1));
+                    drawParagraph(itemText, static_cast<int>(5 * mmToPx));
+                    painter.setPen(QPen(Qt::black, 1));
                 }
             }
         }
@@ -1036,28 +1101,29 @@ bool QualitativeAnalysisDialog::generatePdf(const QString &filePath)
         QString suggestions = 
             "基于本次定性分析结果，提出以下改进建议：\n\n"
             "1. 高优先级（立即处理）：\n"
-            "   - 对所有1阶割集中的事件增加冗余设计\n"
-            "   - 提高关键部件的可靠性等级\n"
-            "   - 增加实时监测和报警功能\n\n"
+            "   • 对所有1阶割集中的事件增加冗余设计\n"
+            "   • 提高关键部件的可靠性等级\n"
+            "   • 增加实时监测和报警功能\n\n"
             "2. 中优先级（短期计划）：\n"
-            "   - 优化维护策略，增加关键部件检测频率\n"
-            "   - 建立备件库存，确保快速更换\n"
-            "   - 培训维护人员，提高故障诊断能力\n\n"
+            "   • 优化维护策略，增加关键部件检测频率\n"
+            "   • 建立备件库存，确保快速更换\n"
+            "   • 培训维护人员，提高故障诊断能力\n\n"
             "3. 长期优化：\n"
-            "   - 基于最小径集优化系统架构\n"
-            "   - 考虑引入故障预测和健康管理(PHM)系统\n"
-            "   - 建立持续改进机制，定期进行FTA分析";
+            "   • 基于最小径集优化系统架构\n"
+            "   • 考虑引入故障预测和健康管理(PHM)系统\n"
+            "   • 建立持续改进机制，定期进行FTA分析";
         
         drawParagraph(suggestions);
     } else {
         drawParagraph("未识别到明显的薄弱环节，系统整体可靠性较好。");
     }
     
-    checkPageBreak(60);
-    currentY = pageHeight - 80;
+    checkPageBreak(static_cast<int>(20 * mmToPx));
+    
+    currentY = pageHeight - marginY - static_cast<int>(15 * mmToPx);
     painter.setPen(QPen(QColor(150, 150, 150), 1));
     painter.setFont(smallFont);
-    painter.drawText(margin, currentY, contentWidth, 20, 
+    painter.drawText(marginX, currentY, contentWidth, lineHeight, 
         Qt::AlignCenter, 
         tr("本报告由 FTA Diagnosis Tree 系统自动生成"));
     
