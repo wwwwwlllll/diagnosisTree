@@ -16,10 +16,16 @@ DEFINES += QT_DEPRECATED_WARNINGS
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
+    event.cpp \
     main.cpp \
+    project.cpp \
+    projectmanager.cpp \
     widget.cpp
 
 HEADERS += \
+    event.h \
+    project.h \
+    projectmanager.h \
     widget.h
 
 # Default rules for deployment.
