@@ -5,6 +5,10 @@
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QUuid>
+#include <QGraphicsSceneDragDropEvent>
+#include <QMimeData>
+#include <QDataStream>
+#include <QPainter>
 
 FTAGraphicsScene::FTAGraphicsScene(QObject *parent)
     : QGraphicsScene(parent)
@@ -21,9 +25,10 @@ FTAGraphicsScene::FTAGraphicsScene(QObject *parent)
     , m_disconnectAction(nullptr)
     , m_isConnecting(false)
     , m_tempConnectionLine(nullptr)
+    , m_isDragOver(false)
 {
     // 设置场景大小
-    setSceneRect(-400, -400, 1200, 1200);
+    setSceneRect(-2000, -2000, 4000, 4000);
     
     // 设置背景
     setBackgroundBrush(QBrush(QColor(250, 250, 250)));
@@ -117,6 +122,8 @@ EventGraphicsItem* FTAGraphicsScene::addEventItem(QSharedPointer<Event> event)
             this, &FTAGraphicsScene::onEventItemDeleteRequested);
     connect(item, &EventGraphicsItem::editRequested,
             this, &FTAGraphicsScene::onEventItemEditRequested);
+    connect(item, &EventGraphicsItem::positionChanged,
+            this, &FTAGraphicsScene::onEventItemPositionChanged);
     
     return item;
 }
@@ -169,7 +176,7 @@ QString FTAGraphicsScene::selectedEventId() const
     return QString();
 }
 
-void FTAGraphicsScene::startConnection(const QString &parentEventId)
+void FTAGraphicsScene::startConnection(const QString &parentEventId, const QPointF &startPos)
 {
     if (!m_eventItems.contains(parentEventId)) {
         return;
@@ -177,14 +184,14 @@ void FTAGraphicsScene::startConnection(const QString &parentEventId)
     
     m_isConnecting = true;
     m_connectingParentId = parentEventId;
+    m_connectionStartPos = startPos;
     
     // 创建临时连接线
-    EventGraphicsItem *parentItem = m_eventItems[parentEventId];
-    m_connectionStartPos = parentItem->pos() + QPointF(0, 30);  // 底部中心
     m_tempConnectionLine = new QGraphicsLineItem(
         QLineF(m_connectionStartPos, m_connectionStartPos)
     );
     m_tempConnectionLine->setPen(QPen(Qt::blue, 2, Qt::DashLine));
+    m_tempConnectionLine->setZValue(100.0);
     addItem(m_tempConnectionLine);
 }
 
@@ -204,6 +211,60 @@ void FTAGraphicsScene::endConnection()
 void FTAGraphicsScene::cancelConnection()
 {
     endConnection();
+}
+
+void FTAGraphicsScene::updateAllConnections()
+{
+    for (ConnectionGraphicsItem *conn : m_connectionItems) {
+        conn->updatePosition();
+    }
+}
+
+void FTAGraphicsScene::drawBackground(QPainter *painter, const QRectF &exposed)
+{
+    // 绘制背景网格
+    painter->save();
+    
+    // 填充背景色
+    painter->fillRect(exposed, QColor(250, 250, 250));
+    
+    // 绘制网格线
+    QPen gridPen(QColor(230, 230, 230), 1, Qt::DotLine);
+    painter->setPen(gridPen);
+    
+    qreal gridSize = 20.0;
+    
+    // 计算可见区域的网格范围
+    qreal left = exposed.left();
+    qreal right = exposed.right();
+    qreal top = exposed.top();
+    qreal bottom = exposed.bottom();
+    
+    // 对齐到网格
+    left = qFloor(left / gridSize) * gridSize;
+    right = qCeil(right / gridSize) * gridSize;
+    top = qFloor(top / gridSize) * gridSize;
+    bottom = qCeil(bottom / gridSize) * gridSize;
+    
+    // 绘制垂直线
+    for (qreal x = left; x <= right; x += gridSize) {
+        painter->drawLine(QLineF(x, top, x, bottom));
+    }
+    
+    // 绘制水平线
+    for (qreal y = top; y <= bottom; y += gridSize) {
+        painter->drawLine(QLineF(left, y, right, y));
+    }
+    
+    // 如果有拖拽悬停，绘制提示框
+    if (m_isDragOver) {
+        QPen hintPen(QColor(100, 150, 255), 2, Qt::DashLine);
+        painter->setPen(hintPen);
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRect(m_dragPos.x() - 60, m_dragPos.y() - 30, 120, 60);
+    }
+    
+    painter->restore();
 }
 
 void FTAGraphicsScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
@@ -251,6 +312,90 @@ void FTAGraphicsScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
             }
         }
     }
+}
+
+void FTAGraphicsScene::dragEnterEvent(QGraphicsSceneDragDropEvent *event)
+{
+    if (event->mimeData()->hasFormat("application/x-fta-symbol")) {
+        event->acceptProposedAction();
+        m_isDragOver = true;
+        update();
+    }
+}
+
+void FTAGraphicsScene::dragMoveEvent(QGraphicsSceneDragDropEvent *event)
+{
+    if (event->mimeData()->hasFormat("application/x-fta-symbol")) {
+        event->acceptProposedAction();
+        m_dragPos = event->scenePos();
+        update();
+    }
+}
+
+void FTAGraphicsScene::dragLeaveEvent(QGraphicsSceneDragDropEvent *event)
+{
+    Q_UNUSED(event)
+    m_isDragOver = false;
+    update();
+}
+
+void FTAGraphicsScene::dropEvent(QGraphicsSceneDragDropEvent *event)
+{
+    const QMimeData *mimeData = event->mimeData();
+    
+    if (!mimeData->hasFormat("application/x-fta-symbol")) {
+        return;
+    }
+    
+    SymbolLibraryItem::SymbolType symbolType;
+    bool isEvent;
+    EventType eventType;
+    GateType gateType;
+    
+    if (parseDragData(mimeData, symbolType, isEvent, eventType, gateType)) {
+        QPointF dropPos = event->scenePos();
+        
+        // 发出添加事件请求
+        emit addEventRequested(dropPos, eventType, gateType);
+        
+        event->acceptProposedAction();
+    }
+    
+    m_isDragOver = false;
+    update();
+}
+
+bool FTAGraphicsScene::parseDragData(const QMimeData *mimeData, 
+                                      SymbolLibraryItem::SymbolType &symbolType,
+                                      bool &isEvent,
+                                      EventType &eventType,
+                                      GateType &gateType)
+{
+    QByteArray data = mimeData->data("application/x-fta-symbol");
+    QDataStream stream(data);
+    
+    int symbolTypeInt;
+    QString displayName;
+    int eventTypeInt;
+    int gateTypeInt;
+    
+    stream >> symbolTypeInt;
+    stream >> displayName;
+    stream >> isEvent;
+    
+    if (isEvent) {
+        stream >> eventTypeInt;
+        eventType = static_cast<EventType>(eventTypeInt);
+        gateType = GateType::AND;
+    } else {
+        stream >> gateTypeInt;
+        gateType = static_cast<GateType>(gateTypeInt);
+        eventType = EventType::IntermediateEvent;
+    }
+    
+    symbolType = static_cast<SymbolLibraryItem::SymbolType>(symbolTypeInt);
+    
+    return true;
 }
 
 void FTAGraphicsScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
@@ -314,25 +459,32 @@ void FTAGraphicsScene::onEventItemEditRequested(const QString &eventId)
     emit editEventRequested(eventId);
 }
 
+void FTAGraphicsScene::onEventItemPositionChanged(const QString &eventId)
+{
+    Q_UNUSED(eventId)
+    // 事件位置变化时，更新所有连接线
+    updateAllConnections();
+    emit sceneModified();
+}
+
 void FTAGraphicsScene::onAddTopEvent()
 {
-    emit addEventRequested(m_contextMenuPos);
-    // 这里可以传递事件类型，但简化起见，由接收者处理
+    emit addEventRequested(m_contextMenuPos, EventType::TopEvent);
 }
 
 void FTAGraphicsScene::onAddIntermediateEvent()
 {
-    emit addEventRequested(m_contextMenuPos);
+    emit addEventRequested(m_contextMenuPos, EventType::IntermediateEvent);
 }
 
 void FTAGraphicsScene::onAddBasicEvent()
 {
-    emit addEventRequested(m_contextMenuPos);
+    emit addEventRequested(m_contextMenuPos, EventType::BasicEvent);
 }
 
 void FTAGraphicsScene::onAddUndevelopedEvent()
 {
-    emit addEventRequested(m_contextMenuPos);
+    emit addEventRequested(m_contextMenuPos, EventType::UndevelopedEvent);
 }
 
 void FTAGraphicsScene::onDeleteSelected()
@@ -354,8 +506,11 @@ void FTAGraphicsScene::onEditSelected()
 void FTAGraphicsScene::onConnectEvents()
 {
     QString selectedId = selectedEventId();
-    if (!selectedId.isEmpty()) {
-        startConnection(selectedId);
+    if (!selectedId.isEmpty() && m_eventItems.contains(selectedId)) {
+        EventGraphicsItem *item = m_eventItems[selectedId];
+        // 从节点底部中心开始连接
+        QPointF startPos = item->pos() + QPointF(0, item->nodeHeight() / 2);
+        startConnection(selectedId, startPos);
     }
 }
 

@@ -5,6 +5,8 @@
 #include <QMenu>
 #include <QAction>
 #include <QMessageBox>
+#include <QGraphicsSceneHoverEvent>
+#include <QCursor>
 
 EventGraphicsItem::EventGraphicsItem(QSharedPointer<Event> event, QGraphicsItem *parent)
     : QObject()
@@ -20,15 +22,25 @@ EventGraphicsItem::EventGraphicsItem(QSharedPointer<Event> event, QGraphicsItem 
     , m_contextMenu(nullptr)
     , m_editAction(nullptr)
     , m_deleteAction(nullptr)
+    , m_connectAction(nullptr)
     , m_isMoving(false)
+    , m_hoveredConnectionPoint(static_cast<ConnectionPointType>(-1))
+    , m_isConnectingMode(false)
 {
     // 设置项标志
     setFlag(ItemIsSelectable, true);
     setFlag(ItemIsMovable, true);
     setFlag(ItemSendsGeometryChanges, true);
+    setAcceptHoverEvents(true);
     
     // 设置Z值，使连接线在下方
     setZValue(10.0);
+    
+    // 初始化连接点配置
+    m_connectionPointSize = 8.0;
+    m_connectionPointPen = QPen(Qt::darkGray, 1);
+    m_connectionPointBrush = QBrush(QColor(180, 180, 180));
+    m_connectionPointHighlightBrush = QBrush(QColor(100, 150, 255));
     
     // 根据事件类型设置不同的颜色
     if (m_event) {
@@ -83,12 +95,68 @@ void EventGraphicsItem::updateDisplay()
     update();
 }
 
+QPointF EventGraphicsItem::getConnectionPoint(ConnectionPointType pointType) const
+{
+    return mapToScene(getConnectionPointLocal(pointType));
+}
+
+QPointF EventGraphicsItem::getNearestConnectionPoint(const QPointF &scenePos) const
+{
+    QPointF localPos = mapFromScene(scenePos);
+    
+    qreal minDist = 1e9;
+    ConnectionPointType nearestType = ConnectionPointType::Bottom;
+    
+    QList<ConnectionPointType> allTypes = {
+        ConnectionPointType::Top,
+        ConnectionPointType::Bottom,
+        ConnectionPointType::Left,
+        ConnectionPointType::Right
+    };
+    
+    for (ConnectionPointType type : allTypes) {
+        QPointF point = getConnectionPointLocal(type);
+        qreal dist = QLineF(localPos, point).length();
+        if (dist < minDist) {
+            minDist = dist;
+            nearestType = type;
+        }
+    }
+    
+    return getConnectionPoint(nearestType);
+}
+
+bool EventGraphicsItem::isOnConnectionPoint(const QPointF &scenePos, ConnectionPointType &pointType) const
+{
+    QPointF localPos = mapFromScene(scenePos);
+    qreal hitRadius = m_connectionPointSize * 1.5;
+    
+    QList<ConnectionPointType> allTypes = {
+        ConnectionPointType::Top,
+        ConnectionPointType::Bottom,
+        ConnectionPointType::Left,
+        ConnectionPointType::Right
+    };
+    
+    for (ConnectionPointType type : allTypes) {
+        QPointF point = getConnectionPointLocal(type);
+        qreal dist = QLineF(localPos, point).length();
+        if (dist <= hitRadius) {
+            pointType = type;
+            return true;
+        }
+    }
+    
+    return false;
+}
+
 QRectF EventGraphicsItem::boundingRect() const
 {
-    // 返回比实际节点稍大的边界矩形，包含边框和选中效果
+    // 返回比实际节点稍大的边界矩形，包含边框、选中效果和连接点
     qreal penWidth = isSelected() ? m_selectedPen.width() : m_defaultPen.width();
-    return QRectF(-m_nodeWidth/2 - penWidth, -m_nodeHeight/2 - penWidth,
-                  m_nodeWidth + 2*penWidth, m_nodeHeight + 2*penWidth);
+    qreal extra = m_connectionPointSize + penWidth;
+    return QRectF(-m_nodeWidth/2 - extra, -m_nodeHeight/2 - extra,
+                  m_nodeWidth + 2*extra, m_nodeHeight + 2*extra);
 }
 
 QPainterPath EventGraphicsItem::shape() const
@@ -99,6 +167,7 @@ QPainterPath EventGraphicsItem::shape() const
 void EventGraphicsItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
     Q_UNUSED(widget)
+    Q_UNUSED(option)
     
     if (!m_event) {
         return;
@@ -137,19 +206,7 @@ void EventGraphicsItem::paint(QPainter *painter, const QStyleOptionGraphicsItem 
     
     // 绘制门类型指示（仅对顶部事件和中间事件）
     if (m_event->type() == EventType::TopEvent || m_event->type() == EventType::IntermediateEvent) {
-        QString gateSymbol;
-        switch (m_event->gateType()) {
-            case GateType::AND: gateSymbol = "&"; break;
-            case GateType::OR: gateSymbol = "≥1"; break;
-            case GateType::NOT: gateSymbol = "¬"; break;
-            case GateType::XOR: gateSymbol = "=1"; break;
-            case GateType::NAND: gateSymbol = "↑"; break;
-            case GateType::NOR: gateSymbol = "↓"; break;
-            case GateType::PriorityAND: gateSymbol = "P&"; break;
-            case GateType::Inhibit: gateSymbol = "IH"; break;
-            case GateType::SequenceEnforcing: gateSymbol = "SE"; break;
-            default: gateSymbol = "?"; break;
-        }
+        QString gateSymbol = getGateSymbol();
         
         // 在节点底部绘制门类型符号
         painter->setPen(Qt::darkGray);
@@ -161,13 +218,86 @@ void EventGraphicsItem::paint(QPainter *painter, const QStyleOptionGraphicsItem 
         painter->drawText(gateRect, Qt::AlignCenter, gateSymbol);
     }
     
+    // 绘制连接点
+    drawConnectionPoint(painter, ConnectionPointType::Top, m_hoveredConnectionPoint == ConnectionPointType::Top);
+    drawConnectionPoint(painter, ConnectionPointType::Bottom, m_hoveredConnectionPoint == ConnectionPointType::Bottom);
+    drawConnectionPoint(painter, ConnectionPointType::Left, m_hoveredConnectionPoint == ConnectionPointType::Left);
+    drawConnectionPoint(painter, ConnectionPointType::Right, m_hoveredConnectionPoint == ConnectionPointType::Right);
+    
     // 恢复画家状态
     painter->restore();
+}
+
+void EventGraphicsItem::drawConnectionPoint(QPainter *painter, ConnectionPointType pointType, bool isHighlighted)
+{
+    QPointF point = getConnectionPointLocal(pointType);
+    qreal size = m_connectionPointSize;
+    qreal halfSize = size / 2.0;
+    
+    painter->save();
+    
+    if (isHighlighted) {
+        painter->setPen(QPen(QColor(100, 150, 255), 2));
+        painter->setBrush(m_connectionPointHighlightBrush);
+    } else {
+        painter->setPen(m_connectionPointPen);
+        painter->setBrush(m_connectionPointBrush);
+    }
+    
+    // 绘制圆形连接点
+    painter->drawEllipse(QRectF(point.x() - halfSize, point.y() - halfSize, size, size));
+    
+    painter->restore();
+}
+
+QPointF EventGraphicsItem::getConnectionPointLocal(ConnectionPointType pointType) const
+{
+    switch (pointType) {
+        case ConnectionPointType::Top:
+            return QPointF(0, -m_nodeHeight/2);
+        case ConnectionPointType::Bottom:
+            return QPointF(0, m_nodeHeight/2);
+        case ConnectionPointType::Left:
+            return QPointF(-m_nodeWidth/2, 0);
+        case ConnectionPointType::Right:
+            return QPointF(m_nodeWidth/2, 0);
+        default:
+            return QPointF(0, 0);
+    }
+}
+
+QString EventGraphicsItem::getGateSymbol() const
+{
+    if (!m_event) {
+        return "?";
+    }
+    
+    switch (m_event->gateType()) {
+        case GateType::AND: return "&";
+        case GateType::OR: return "≥1";
+        case GateType::NOT: return "¬";
+        case GateType::XOR: return "=1";
+        case GateType::NAND: return "↑";
+        case GateType::NOR: return "↓";
+        case GateType::PriorityAND: return "P&";
+        case GateType::Inhibit: return "IH";
+        case GateType::SequenceEnforcing: return "SE";
+        default: return "?";
+    }
 }
 
 void EventGraphicsItem::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
+        ConnectionPointType pointType;
+        if (isOnConnectionPoint(event->scenePos(), pointType)) {
+            // 点击在连接点上，开始连接模式
+            m_isConnectingMode = true;
+            QPointF startPos = getConnectionPoint(pointType);
+            emit startConnection(eventId(), startPos);
+            return;
+        }
+        
         m_isMoving = true;
         m_oldPosition = pos();
     }
@@ -177,6 +307,11 @@ void EventGraphicsItem::mousePressEvent(QGraphicsSceneMouseEvent *event)
 
 void EventGraphicsItem::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 {
+    if (m_isConnectingMode) {
+        // 在连接模式下，不移动节点
+        return;
+    }
+    
     if (m_isMoving) {
         // 允许移动
         QGraphicsItem::mouseMoveEvent(event);
@@ -185,6 +320,11 @@ void EventGraphicsItem::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 
 void EventGraphicsItem::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 {
+    if (m_isConnectingMode) {
+        m_isConnectingMode = false;
+        return;
+    }
+    
     if (m_isMoving && m_event) {
         // 更新事件的位置信息
         m_event->setPositionX(pos().x());
@@ -221,11 +361,45 @@ void EventGraphicsItem::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
 QVariant EventGraphicsItem::itemChange(GraphicsItemChange change, const QVariant &value)
 {
     if (change == ItemPositionHasChanged && scene() && m_event) {
-        // 位置变化时更新场景（触发重绘连接线）
-        scene()->update();
+        // 位置变化时发出信号
+        emit positionChanged(m_event->id());
     }
     
     return QGraphicsItem::itemChange(change, value);
+}
+
+void EventGraphicsItem::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
+{
+    Q_UNUSED(event)
+    setCursor(Qt::OpenHandCursor);
+}
+
+void EventGraphicsItem::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
+{
+    Q_UNUSED(event)
+    setCursor(Qt::ArrowCursor);
+    m_hoveredConnectionPoint = static_cast<ConnectionPointType>(-1);
+    update();
+}
+
+void EventGraphicsItem::hoverMoveEvent(QGraphicsSceneHoverEvent *event)
+{
+    ConnectionPointType pointType;
+    if (isOnConnectionPoint(event->scenePos(), pointType)) {
+        // 鼠标悬停在连接点上
+        if (m_hoveredConnectionPoint != pointType) {
+            m_hoveredConnectionPoint = pointType;
+            setCursor(Qt::CrossCursor);
+            update();
+        }
+    } else {
+        // 鼠标不在连接点上
+        if (m_hoveredConnectionPoint != static_cast<ConnectionPointType>(-1)) {
+            m_hoveredConnectionPoint = static_cast<ConnectionPointType>(-1);
+            setCursor(Qt::OpenHandCursor);
+            update();
+        }
+    }
 }
 
 QPainterPath EventGraphicsItem::getNodeShape() const
@@ -272,12 +446,54 @@ QPainterPath EventGraphicsItem::getNodeShape() const
     return path;
 }
 
+QPainterPath EventGraphicsItem::getGateShape() const
+{
+    QPainterPath path;
+    
+    if (!m_event) {
+        return path;
+    }
+    
+    qreal centerX = 0;
+    qreal centerY = 0;
+    qreal width = m_nodeWidth * 0.7;
+    qreal height = m_nodeHeight * 0.7;
+    
+    switch (m_event->gateType()) {
+        case GateType::AND:
+            // 与门：D形
+            path.moveTo(centerX - width/2, centerY - height/2);
+            path.lineTo(centerX + width/4, centerY - height/2);
+            path.arcTo(centerX - width/4, centerY - height/2, width/2, height, 90, -180);
+            path.lineTo(centerX - width/2, centerY + height/2);
+            path.closeSubpath();
+            break;
+            
+        case GateType::OR:
+            // 或门：月牙形
+            path.moveTo(centerX - width/2, centerY - height/2);
+            path.quadTo(centerX - width/4, centerY, centerX - width/2, centerY + height/2);
+            path.lineTo(centerX + width/2, centerY + height/2);
+            path.quadTo(centerX + width/4, centerY, centerX + width/2, centerY - height/2);
+            path.closeSubpath();
+            break;
+            
+        default:
+            // 默认矩形
+            path.addRect(centerX - width/2, centerY - height/2, width, height);
+            break;
+    }
+    
+    return path;
+}
+
 void EventGraphicsItem::initContextMenu()
 {
     m_contextMenu = new QMenu();
     
     m_editAction = m_contextMenu->addAction(tr("Edit Event"));
     m_deleteAction = m_contextMenu->addAction(tr("Delete Event"));
+    m_connectAction = m_contextMenu->addAction(tr("Connect to..."));
     
     // 连接菜单动作
     connect(m_editAction, &QAction::triggered, [this]() {
@@ -289,6 +505,13 @@ void EventGraphicsItem::initContextMenu()
     connect(m_deleteAction, &QAction::triggered, [this]() {
         if (m_event) {
             emit deleteRequested(m_event->id());
+        }
+    });
+    
+    connect(m_connectAction, &QAction::triggered, [this]() {
+        if (m_event) {
+            QPointF startPos = getConnectionPoint(ConnectionPointType::Bottom);
+            emit startConnection(m_event->id(), startPos);
         }
     });
 }

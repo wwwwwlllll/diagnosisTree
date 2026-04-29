@@ -3,17 +3,21 @@
 
 #include <QGraphicsScene>
 #include <QGraphicsSceneMouseEvent>
+#include <QGraphicsSceneDragDropEvent>
 #include <QGraphicsSceneContextMenuEvent>
 #include <QMenu>
 #include <QAction>
 #include <QMap>
 #include <QList>
 #include <QPointF>
+#include <QMimeData>
+#include <QDataStream>
 
 #include "event.h"
 #include "eventgraphicsitem.h"
 #include "connectiongraphicsitem.h"
 #include "project.h"
+#include "symbollibraryitem.h"
 #include <QSharedPointer>
 
 /**
@@ -23,10 +27,16 @@
  * - 管理事件节点图形项
  * - 管理连接线图形项
  * - 处理用户交互（选择、移动、连接等）
+ * - 支持拖放操作（从符号库拖拽添加符号）
  * - 提供右键菜单操作
  * - 与项目数据模型同步
  * 
  * 场景是Qt Graphics View框架的核心组件，负责管理所有图形项。
+ * 
+ * 新增功能：
+ * - 支持从符号库拖拽添加事件和逻辑门
+ * - 支持从连接点拖拽创建连线
+ * - 连线自动跟随节点移动
  */
 class FTAGraphicsScene : public QGraphicsScene
 {
@@ -91,8 +101,9 @@ public:
     /**
      * @brief 开始连接操作
      * @param parentEventId 父事件ID
+     * @param startPos 起始位置（场景坐标）
      */
-    void startConnection(const QString &parentEventId);
+    void startConnection(const QString &parentEventId, const QPointF &startPos);
     
     /**
      * @brief 结束连接操作
@@ -103,6 +114,13 @@ public:
      * @brief 取消连接操作
      */
     void cancelConnection();
+    
+    /**
+     * @brief 更新所有连接线的位置
+     * 
+     * 当节点移动时调用此方法更新所有连接线
+     */
+    void updateAllConnections();
 
 signals:
     /**
@@ -120,8 +138,10 @@ signals:
     /**
      * @brief 请求添加事件的信号
      * @param position 点击位置
+     * @param eventType 事件类型
+     * @param gateType 门类型（仅对逻辑门有效）
      */
-    void addEventRequested(const QPointF &position);
+    void addEventRequested(const QPointF &position, EventType eventType, GateType gateType = GateType::AND);
     
     /**
      * @brief 请求删除事件的信号
@@ -167,10 +187,41 @@ protected:
     void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
     
     /**
+     * @brief 处理拖拽进入事件
+     * @param event 拖拽事件
+     */
+    void dragEnterEvent(QGraphicsSceneDragDropEvent *event) override;
+    
+    /**
+     * @brief 处理拖拽移动事件
+     * @param event 拖拽事件
+     */
+    void dragMoveEvent(QGraphicsSceneDragDropEvent *event) override;
+    
+    /**
+     * @brief 处理拖拽离开事件
+     * @param event 拖拽事件
+     */
+    void dragLeaveEvent(QGraphicsSceneDragDropEvent *event) override;
+    
+    /**
+     * @brief 处理放置事件
+     * @param event 拖拽事件
+     */
+    void dropEvent(QGraphicsSceneDragDropEvent *event) override;
+    
+    /**
      * @brief 处理上下文菜单事件
      * @param event 上下文菜单事件
      */
     void contextMenuEvent(QGraphicsSceneContextMenuEvent *event) override;
+    
+    /**
+     * @brief 处理绘制事件
+     * @param painter 画家对象
+     * @param exposed 暴露区域
+     */
+    void drawBackground(QPainter *painter, const QRectF &exposed) override;
 
 private slots:
     /**
@@ -195,6 +246,12 @@ private slots:
      * @param eventId 事件ID
      */
     void onEventItemEditRequested(const QString &eventId);
+    
+    /**
+     * @brief 处理事件图形项位置变化
+     * @param eventId 事件ID
+     */
+    void onEventItemPositionChanged(const QString &eventId);
     
     /**
      * @brief 处理添加顶部事件
@@ -257,6 +314,21 @@ private:
      * @brief 更新连接线显示
      */
     void updateConnections();
+    
+    /**
+     * @brief 解析拖拽数据
+     * @param mimeData MIME数据
+     * @param symbolType 输出：符号类型
+     * @param isEvent 输出：是否为事件符号
+     * @param eventType 输出：事件类型
+     * @param gateType 输出：门类型
+     * @return 解析成功返回true
+     */
+    bool parseDragData(const QMimeData *mimeData, 
+                        SymbolLibraryItem::SymbolType &symbolType,
+                        bool &isEvent,
+                        EventType &eventType,
+                        GateType &gateType);
 
     QSharedPointer<Project> m_project;          ///< 当前项目指针
     
@@ -284,6 +356,10 @@ private:
     
     // 上下文菜单点击位置
     QPointF m_contextMenuPos;                   ///< 右键菜单点击位置
+    
+    // 拖放状态
+    bool m_isDragOver;                          ///< 是否有拖拽悬停
+    QPointF m_dragPos;                          ///< 拖拽位置
 };
 
 #endif // FTAGRAPHICSSCENE_H

@@ -11,7 +11,7 @@ MainWorkspace::MainWorkspace(QWidget *parent)
     , m_mainLayout(nullptr)
     , m_toolBar(nullptr)
     , m_horizontalSplitter(nullptr)
-    , m_eventPanel(nullptr)
+    , m_symbolLibraryPanel(nullptr)
     , m_propertyPanel(nullptr)
     , m_graphicsScene(nullptr)
     , m_graphicsView(nullptr)
@@ -42,7 +42,7 @@ void MainWorkspace::setProject(const QSharedPointer<Project> &project)
     m_project = project;
     
     // 设置各个组件的项目
-    m_eventPanel->setProject(project);
+    m_symbolLibraryPanel->setProject(project);
     m_propertyPanel->setProject(project);
     m_graphicsScene->setProject(project);
 }
@@ -52,68 +52,19 @@ void MainWorkspace::clearProject()
     m_project.clear();
     
     // 清除各个组件
-    m_eventPanel->clearProject();
+    m_symbolLibraryPanel->clearProject();
     m_propertyPanel->clearProject();
     m_graphicsScene->clearProject();
 }
 
 void MainWorkspace::refreshAll()
 {
-    if (m_eventPanel) {
-        m_eventPanel->refreshEvents();
+    if (m_symbolLibraryPanel) {
+        m_symbolLibraryPanel->refresh();
     }
     
     if (m_graphicsScene) {
         m_graphicsScene->refreshScene();
-    }
-}
-
-void MainWorkspace::onEventPanelEventSelected(const QString &eventId)
-{
-    if (m_isSelecting) {
-        return;
-    }
-    
-    m_isSelecting = true;
-    
-    // 在图形场景中选择对应的事件
-    if (m_graphicsScene) {
-        // 清除当前选择
-        m_graphicsScene->clearSelection();
-        
-        // 选择指定事件
-        EventGraphicsItem *item = m_graphicsScene->eventItem(eventId);
-        if (item) {
-            item->setSelected(true);
-            
-            // 确保该项可见
-            // m_graphicsView->ensureVisible(item);
-        }
-    }
-    
-    // 在属性面板中显示属性
-    if (m_propertyPanel) {
-        m_propertyPanel->showEventProperties(eventId);
-    }
-    
-    m_isSelecting = false;
-}
-
-void MainWorkspace::onEventPanelAddEventRequested(EventType type)
-{
-    addNewEvent(type);
-}
-
-void MainWorkspace::onEventPanelDeleteEventRequested(const QString &eventId)
-{
-    deleteEvent(eventId);
-}
-
-void MainWorkspace::onEventPanelEditEventRequested(const QString &eventId)
-{
-    // 编辑事件 - 目前通过属性面板实现
-    if (m_propertyPanel) {
-        m_propertyPanel->showEventProperties(eventId);
     }
 }
 
@@ -124,12 +75,6 @@ void MainWorkspace::onSceneEventSelected(const QString &eventId)
     }
     
     m_isSelecting = true;
-    
-    // 在事件面板中选择对应的事件
-    // 注意：事件面板目前不支持程序化选择，但可以通过刷新来同步
-    if (m_eventPanel) {
-        // 刷新事件面板以同步（如果需要）
-    }
     
     // 在属性面板中显示属性
     if (m_propertyPanel) {
@@ -147,11 +92,10 @@ void MainWorkspace::onSceneEventDoubleClicked(const QString &eventId)
     }
 }
 
-void MainWorkspace::onSceneAddEventRequested(const QPointF &position)
+void MainWorkspace::onSceneAddEventRequested(const QPointF &position, EventType eventType, GateType gateType)
 {
-    // 这里简化处理，默认添加基本事件
-    // 实际实现应该根据用户选择的类型添加
-    addNewEvent(EventType::BasicEvent, position);
+    // 添加新事件
+    addNewEvent(eventType, gateType, position);
 }
 
 void MainWorkspace::onSceneDeleteEventRequested(const QString &eventId)
@@ -191,6 +135,12 @@ void MainWorkspace::onSceneConnectionCreated(const QString &parentId, const QStr
     
     // 发出修改信号
     emit workspaceModified();
+}
+
+void MainWorkspace::onSceneStartConnection(const QString &parentId, const QPointF &startPos)
+{
+    // 开始连接操作
+    m_graphicsScene->startConnection(parentId, startPos);
 }
 
 void MainWorkspace::onSceneModified()
@@ -280,9 +230,9 @@ void MainWorkspace::createUi()
     m_horizontalSplitter = new QSplitter(Qt::Horizontal, this);
     m_horizontalSplitter->setChildrenCollapsible(false);
     
-    // 创建事件面板（左侧）
-    m_eventPanel = new EventPanel(this);
-    m_horizontalSplitter->addWidget(m_eventPanel);
+    // 创建符号库面板（左侧）
+    m_symbolLibraryPanel = new SymbolLibraryPanel(this);
+    m_horizontalSplitter->addWidget(m_symbolLibraryPanel);
     
     // 创建中央区域（图形视图）
     QWidget *centerWidget = new QWidget(this);
@@ -321,11 +271,11 @@ void MainWorkspace::createToolBar()
     // 缩放相关动作
     m_zoomInAction = m_toolBar->addAction(tr("Zoom In"));
     m_zoomInAction->setIcon(QApplication::style()->standardIcon(QStyle::SP_ArrowUp));
-    m_zoomInAction->setToolTip(tr("Zoom In (Ctrl++)"));
+    m_zoomInAction->setToolTip(tr("Zoom In (Ctrl+Wheel Up)"));
     
     m_zoomOutAction = m_toolBar->addAction(tr("Zoom Out"));
     m_zoomOutAction->setIcon(QApplication::style()->standardIcon(QStyle::SP_ArrowDown));
-    m_zoomOutAction->setToolTip(tr("Zoom Out (Ctrl+-)"));
+    m_zoomOutAction->setToolTip(tr("Zoom Out (Ctrl+Wheel Down)"));
     
     m_fitToViewAction = m_toolBar->addAction(tr("Fit to View"));
     m_fitToViewAction->setIcon(QApplication::style()->standardIcon(QStyle::SP_FileDialogContentsView));
@@ -364,16 +314,6 @@ void MainWorkspace::createToolBar()
 
 void MainWorkspace::connectSignalsAndSlots()
 {
-    // 事件面板信号
-    connect(m_eventPanel, &EventPanel::eventSelected,
-            this, &MainWorkspace::onEventPanelEventSelected);
-    connect(m_eventPanel, &EventPanel::addEventRequested,
-            this, &MainWorkspace::onEventPanelAddEventRequested);
-    connect(m_eventPanel, &EventPanel::deleteEventRequested,
-            this, &MainWorkspace::onEventPanelDeleteEventRequested);
-    connect(m_eventPanel, &EventPanel::editEventRequested,
-            this, &MainWorkspace::onEventPanelEditEventRequested);
-    
     // 图形场景信号
     connect(m_graphicsScene, &FTAGraphicsScene::eventSelected,
             this, &MainWorkspace::onSceneEventSelected);
@@ -389,6 +329,8 @@ void MainWorkspace::connectSignalsAndSlots()
             this, &MainWorkspace::onSceneConnectionCreated);
     connect(m_graphicsScene, &FTAGraphicsScene::sceneModified,
             this, &MainWorkspace::onSceneModified);
+    
+    // 事件图形项的开始连接信号（通过场景间接处理）
     
     // 属性面板信号
     connect(m_propertyPanel, &PropertyPanel::eventModified,
@@ -415,7 +357,7 @@ void MainWorkspace::connectSignalsAndSlots()
             this, &MainWorkspace::onDeleteSelectedClicked);
 }
 
-QString MainWorkspace::addNewEvent(EventType type, const QPointF &position)
+QString MainWorkspace::addNewEvent(EventType type, GateType gateType, const QPointF &position)
 {
     if (!m_project) {
         return QString();
@@ -451,6 +393,11 @@ QString MainWorkspace::addNewEvent(EventType type, const QPointF &position)
     // 设置事件类型
     newEvent->setType(type);
     
+    // 设置门类型（仅对顶部事件和中间事件）
+    if (type == EventType::TopEvent || type == EventType::IntermediateEvent) {
+        newEvent->setGateType(gateType);
+    }
+    
     // 设置位置
     if (!position.isNull()) {
         newEvent->setPositionX(position.x());
@@ -473,9 +420,6 @@ QString MainWorkspace::addNewEvent(EventType type, const QPointF &position)
     
     // 添加到场景
     m_graphicsScene->addEventItem(newEvent);
-    
-    // 刷新事件面板
-    m_eventPanel->refreshEvents();
     
     // 发出修改信号
     emit workspaceModified();
@@ -520,9 +464,6 @@ bool MainWorkspace::deleteEvent(const QString &eventId)
     // 从项目移除
     m_project->removeEvent(eventId);
     
-    // 刷新事件面板
-    m_eventPanel->refreshEvents();
-    
     // 清除属性面板
     m_propertyPanel->clearEventProperties();
     
@@ -537,9 +478,6 @@ void MainWorkspace::updateEventDisplay(const QString &eventId)
     if (eventId.isEmpty()) {
         return;
     }
-    
-    // 刷新事件面板
-    m_eventPanel->refreshEvents();
     
     // 更新图形场景中的显示
     EventGraphicsItem *item = m_graphicsScene->eventItem(eventId);

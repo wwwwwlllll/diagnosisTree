@@ -18,7 +18,7 @@ FTAGraphicsView::FTAGraphicsView(QWidget *parent)
     setRenderHint(QPainter::TextAntialiasing);
     setRenderHint(QPainter::SmoothPixmapTransform);
     
-    // 设置拖拽模式
+    // 设置拖拽模式 - 使用橡皮筋选择
     setDragMode(QGraphicsView::RubberBandDrag);
     
     // 设置视口更新模式
@@ -33,6 +33,9 @@ FTAGraphicsView::FTAGraphicsView(QWidget *parent)
     
     // 设置默认光标
     setCursor(Qt::ArrowCursor);
+    
+    // 启用拖放
+    setAcceptDrops(true);
 }
 
 FTAGraphicsView::~FTAGraphicsView()
@@ -96,17 +99,23 @@ void FTAGraphicsView::zoomOut(qreal factor)
 
 void FTAGraphicsView::wheelEvent(QWheelEvent *event)
 {
-    // 获取滚轮 delta
-    int delta = event->angleDelta().y();
-    
-    // 根据滚轮方向确定缩放因子
-    qreal scaleFactor = (delta > 0) ? m_zoomStep : (1.0 / m_zoomStep);
-    
-    // 执行缩放
-    scaleView(scaleFactor);
-    
-    // 接受事件
-    event->accept();
+    // 只有按住Ctrl键时才进行缩放
+    if (event->modifiers() & Qt::ControlModifier) {
+        // 获取滚轮 delta
+        int delta = event->angleDelta().y();
+        
+        // 根据滚轮方向确定缩放因子
+        qreal scaleFactor = (delta > 0) ? m_zoomStep : (1.0 / m_zoomStep);
+        
+        // 执行缩放
+        scaleView(scaleFactor);
+        
+        // 接受事件
+        event->accept();
+    } else {
+        // 不按住Ctrl键时，使用默认的滚轮行为（滚动）
+        QGraphicsView::wheelEvent(event);
+    }
 }
 
 void FTAGraphicsView::mousePressEvent(QMouseEvent *event)
@@ -119,6 +128,19 @@ void FTAGraphicsView::mousePressEvent(QMouseEvent *event)
         setCursor(Qt::ClosedHandCursor);
         event->accept();
         return;
+    }
+    
+    // 左键点击空白区域时也可以开始平移（如果没有点击到任何项）
+    if (event->button() == Qt::LeftButton) {
+        QGraphicsItem *item = itemAt(event->pos());
+        if (!item) {
+            // 点击在空白区域，开始平移
+            m_isPanning = true;
+            m_lastPanPoint = event->pos();
+            setCursor(Qt::ClosedHandCursor);
+            event->accept();
+            return;
+        }
     }
     
     QGraphicsView::mousePressEvent(event);
@@ -226,4 +248,38 @@ void FTAGraphicsView::scaleView(qreal scaleFactor)
     
     // 发出缩放变化信号
     emit scaleChanged(m_currentScale);
+}
+
+void FTAGraphicsView::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasFormat("application/x-fta-symbol")) {
+        event->acceptProposedAction();
+    } else {
+        QGraphicsView::dragEnterEvent(event);
+    }
+}
+
+void FTAGraphicsView::dragMoveEvent(QDragMoveEvent *event)
+{
+    if (event->mimeData()->hasFormat("application/x-fta-symbol")) {
+        event->acceptProposedAction();
+    } else {
+        QGraphicsView::dragMoveEvent(event);
+    }
+}
+
+void FTAGraphicsView::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    QGraphicsView::dragLeaveEvent(event);
+}
+
+void FTAGraphicsView::dropEvent(QDropEvent *event)
+{
+    if (event->mimeData()->hasFormat("application/x-fta-symbol")) {
+        // 将事件传递给场景
+        QGraphicsView::dropEvent(event);
+        event->acceptProposedAction();
+    } else {
+        QGraphicsView::dropEvent(event);
+    }
 }

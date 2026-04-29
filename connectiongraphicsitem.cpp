@@ -142,18 +142,10 @@ void ConnectionGraphicsItem::calculateConnectionPoints()
         return;
     }
     
-    // 获取父节点和子节点的位置
-    QPointF parentPos = m_parentItem->pos();
-    QPointF childPos = m_childItem->pos();
-    
-    // 假设节点宽度和高度
-    qreal nodeWidth = 120.0;
-    qreal nodeHeight = 60.0;
-    
-    // 计算连接点：
-    // - 父节点底部中心 -> 子节点顶部中心
-    m_startPoint = QPointF(parentPos.x(), parentPos.y() + nodeHeight/2);
-    m_endPoint = QPointF(childPos.x(), childPos.y() - nodeHeight/2);
+    // 使用连接点获取正确的连接位置
+    // 父节点使用底部连接点，子节点使用顶部连接点
+    m_startPoint = m_parentItem->getConnectionPoint(ConnectionPointType::Bottom);
+    m_endPoint = m_childItem->getConnectionPoint(ConnectionPointType::Top);
     
     // 标记路径需要更新
     m_pathDirty = true;

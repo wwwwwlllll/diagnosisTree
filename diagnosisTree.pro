@@ -28,6 +28,8 @@ SOURCES += \
     projectinfodialog.cpp \
     projectmanager.cpp \
     propertypanel.cpp \
+    symbollibraryitem.cpp \
+    symbollibrarypanel.cpp \
     widget.cpp
 
 HEADERS += \
@@ -42,6 +44,8 @@ HEADERS += \
     projectinfodialog.h \
     projectmanager.h \
     propertypanel.h \
+    symbollibraryitem.h \
+    symbollibrarypanel.h \
     widget.h
 
 # Default rules for deployment.
