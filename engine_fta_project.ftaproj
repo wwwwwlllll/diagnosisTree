@@ -1,0 +1,220 @@
+{
+    "events": [
+        {
+            "childEventIds": [
+                "evt-fuel-system",
+                "evt-ignition-system",
+                "evt-start-system",
+                "evt-mechanical-system"
+            ],
+            "description": "发动机无法启动的顶层故障事件",
+            "gateType": "OR",
+            "id": "evt-top",
+            "name": "发动机无法启动",
+            "positionX": 500.0,
+            "positionY": 30.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "TopEvent"
+        },
+        {
+            "childEventIds": [
+                "evt-fuel-pump",
+                "evt-fuel-filter",
+                "evt-injector"
+            ],
+            "description": "燃油供应系统相关故障",
+            "gateType": "OR",
+            "id": "evt-fuel-system",
+            "name": "燃油系统故障",
+            "positionX": 200.0,
+            "positionY": 150.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "IntermediateEvent"
+        },
+        {
+            "childEventIds": [
+                "evt-spark-plug",
+                "evt-ignition-coil"
+            ],
+            "description": "点火系统相关故障，需要火花塞和点火线圈同时故障",
+            "gateType": "AND",
+            "id": "evt-ignition-system",
+            "name": "点火系统故障",
+            "positionX": 450.0,
+            "positionY": 150.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "IntermediateEvent"
+        },
+        {
+            "childEventIds": [
+                "evt-starter-motor",
+                "evt-battery",
+                "evt-crank-sensor"
+            ],
+            "description": "启动系统相关故障",
+            "gateType": "OR",
+            "id": "evt-start-system",
+            "name": "启动系统故障",
+            "positionX": 700.0,
+            "positionY": 150.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "IntermediateEvent"
+        },
+        {
+            "childEventIds": [
+                "evt-timing-belt",
+                "evt-compression"
+            ],
+            "description": "机械系统相关故障",
+            "gateType": "OR",
+            "id": "evt-mechanical-system",
+            "name": "机械系统故障",
+            "positionX": 900.0,
+            "positionY": 150.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "IntermediateEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "燃油泵无法正常供油，单点故障可导致发动机无法启动",
+            "gateType": "OR",
+            "id": "evt-fuel-pump",
+            "name": "燃油泵故障",
+            "positionX": 80.0,
+            "positionY": 300.0,
+            "probability": 0.0008,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "燃油滤清器堵塞导致燃油供应不足",
+            "gateType": "OR",
+            "id": "evt-fuel-filter",
+            "name": "燃油滤清器堵塞",
+            "positionX": 200.0,
+            "positionY": 300.0,
+            "probability": 0.0005,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "喷油器堵塞或损坏导致燃油喷射异常",
+            "gateType": "OR",
+            "id": "evt-injector",
+            "name": "喷油器故障",
+            "positionX": 320.0,
+            "positionY": 300.0,
+            "probability": 0.0006,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "火花塞电极磨损或积碳，需与点火线圈同时故障才会导致点火失效",
+            "gateType": "OR",
+            "id": "evt-spark-plug",
+            "name": "火花塞故障",
+            "positionX": 400.0,
+            "positionY": 300.0,
+            "probability": 0.0003,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "点火线圈无法产生高压电，需与火花塞同时故障",
+            "gateType": "OR",
+            "id": "evt-ignition-coil",
+            "name": "点火线圈故障",
+            "positionX": 520.0,
+            "positionY": 300.0,
+            "probability": 0.0002,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "启动电机无法转动发动机，单点故障",
+            "gateType": "OR",
+            "id": "evt-starter-motor",
+            "name": "启动电机故障",
+            "positionX": 620.0,
+            "positionY": 300.0,
+            "probability": 0.0004,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "电池电量不足或损坏，单点故障",
+            "gateType": "OR",
+            "id": "evt-battery",
+            "name": "电池故障",
+            "positionX": 740.0,
+            "positionY": 300.0,
+            "probability": 0.001,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "曲轴位置传感器无法检测曲轴位置，单点故障",
+            "gateType": "OR",
+            "id": "evt-crank-sensor",
+            "name": "曲轴位置传感器故障",
+            "positionX": 860.0,
+            "positionY": 300.0,
+            "probability": 0.00015,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "正时皮带断裂导致气门正时错误，单点故障",
+            "gateType": "OR",
+            "id": "evt-timing-belt",
+            "name": "正时皮带断裂",
+            "positionX": 850.0,
+            "positionY": 400.0,
+            "probability": 0.0001,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "气缸压缩不足导致无法启动，单点故障",
+            "gateType": "OR",
+            "id": "evt-compression",
+            "name": "气缸压缩不足",
+            "positionX": 970.0,
+            "positionY": 400.0,
+            "probability": 0.00025,
+            "probabilityUnit": "1/1000h",
+            "type": "BasicEvent"
+        }
+    ],
+    "equipmentInfo": {
+        "model": "VVT-i 2.0L",
+        "name": "汽车发动机",
+        "serial": "ENG-2024-00001"
+    },
+    "fileFormatVersion": "1.0",
+    "projectInfo": {
+        "author": "可靠性工程师",
+        "company": "某汽车制造有限公司",
+        "createdAt": "2026-04-29T10:00:00",
+        "description": "这是一个典型的汽车发动机启动故障树分析项目，用于测试FTA定性分析功能。项目包含多种门类型（OR、AND）和事件结构，可以全面测试最小割集求解、结构重要度排序、最小径集分析等功能。",
+        "id": "proj-engine-fta-2026",
+        "modifiedAt": "2026-04-29T14:30:00",
+        "name": "汽车发动机启动故障分析",
+        "version": "1.0"
+    },
+    "topEventId": "evt-top"
+}
