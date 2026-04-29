@@ -171,13 +171,13 @@ protected:
      * @param event 上下文菜单事件
      */
     void contextMenuEvent(QGraphicsSceneContextMenuEvent *event) override;
-    
+
+private slots:
     /**
      * @brief 处理选择变化事件
      */
-    void selectionChanged() override;
-
-private slots:
+    void selectionChanged();
+    
     /**
      * @brief 处理事件图形项双击
      * @param eventId 事件ID

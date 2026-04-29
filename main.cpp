@@ -27,9 +27,9 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
     
     // 设置应用程序名称
-    a.setApplicationName(tr("FTA Diagnosis Tree"));
-    a.setApplicationVersion(tr("1.0"));
-    a.setOrganizationName(tr("Diagnosis Tree"));
+    a.setApplicationName(QObject::tr("FTA Diagnosis Tree"));
+    a.setApplicationVersion(QObject::tr("1.0"));
+    a.setOrganizationName(QObject::tr("Diagnosis Tree"));
     
     // 创建主窗口
     Widget w;

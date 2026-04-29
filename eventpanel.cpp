@@ -2,6 +2,7 @@
 #include <QHeaderView>
 #include <QMessageBox>
 #include <QIcon>
+#include <QApplication>
 
 EventPanel::EventPanel(QWidget *parent)
     : QWidget(parent)

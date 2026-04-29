@@ -30,6 +30,10 @@ FTAGraphicsScene::FTAGraphicsScene(QObject *parent)
     
     // 初始化右键菜单
     initContextMenu();
+    
+    // 连接选择变化信号
+    connect(this, &QGraphicsScene::selectionChanged,
+            this, &FTAGraphicsScene::selectionChanged);
 }
 
 FTAGraphicsScene::~FTAGraphicsScene()
@@ -293,8 +297,6 @@ void FTAGraphicsScene::selectionChanged()
     if (!selectedId.isEmpty()) {
         emit eventSelected(selectedId);
     }
-    
-    QGraphicsScene::selectionChanged();
 }
 
 void FTAGraphicsScene::onEventItemDoubleClicked(const QString &eventId)
