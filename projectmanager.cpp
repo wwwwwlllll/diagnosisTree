@@ -1,4 +1,5 @@
 #include "projectmanager.h"
+#include "projectinfodialog.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -46,14 +47,46 @@ void ProjectManager::newProject()
         }
     }
     
+    // 创建新项目信息对话框
+    ProjectInfoDialog dialog(nullptr, true);
+    
+    // 显示对话框，如果用户取消则不创建项目
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    
+    // 创建新项目并设置信息
     m_currentProject = QSharedPointer<Project>(new Project());
-    m_currentProject->setName(tr("New Project"));
-    m_currentProject->setDescription(tr("Newly created FTA project"));
-    m_currentProject->setVersion("1.0");
+    dialog.saveToProject(m_currentProject);
+    
     m_isModified = false;
     
     emit projectCreated();
     emit projectModifiedChanged(false);
+}
+
+void ProjectManager::editProjectInfo()
+{
+    if (!m_currentProject) {
+        return;
+    }
+    
+    // 创建项目信息编辑对话框
+    ProjectInfoDialog dialog(nullptr, false);
+    
+    // 从当前项目加载信息
+    dialog.loadFromProject(m_currentProject);
+    
+    // 显示对话框
+    if (dialog.exec() == QDialog::Accepted) {
+        // 保存修改到项目
+        dialog.saveToProject(m_currentProject);
+        
+        // 标记项目已修改
+        setModified(true);
+        
+        emit projectInfoChanged();
+    }
 }
 
 bool ProjectManager::openProject(const QString &filePath)

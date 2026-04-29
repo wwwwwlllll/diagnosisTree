@@ -1,5 +1,6 @@
 #include "widget.h"
 #include "projectmanager.h"
+#include "mainworkspace.h"
 
 Widget::Widget(QWidget *parent)
     : QMainWindow(parent)
@@ -9,15 +10,18 @@ Widget::Widget(QWidget *parent)
     , m_saveProjectAction(nullptr)
     , m_saveProjectAsAction(nullptr)
     , m_closeProjectAction(nullptr)
+    , m_editProjectInfoAction(nullptr)
     , m_exitAction(nullptr)
     , m_projectNameLabel(nullptr)
     , m_modifiedLabel(nullptr)
+    , m_mainWorkspace(nullptr)
 {
-    setMinimumSize(800, 600);
+    setMinimumSize(1024, 768);
     
     createActions();
     createMenus();
     createStatusBar();
+    createCentralWidget();
     updateWindowTitle();
     updateActions();
     
@@ -31,6 +35,8 @@ Widget::Widget(QWidget *parent)
             this, &Widget::onProjectSaved);
     connect(&pm, &ProjectManager::projectClosed,
             this, &Widget::onProjectClosed);
+    connect(&pm, &ProjectManager::projectInfoChanged,
+            this, &Widget::onProjectInfoChanged);
     connect(&pm, &ProjectManager::projectModifiedChanged,
             this, &Widget::onProjectModifiedChanged);
     connect(&pm, &ProjectManager::projectError,
@@ -97,6 +103,11 @@ void Widget::onCloseProject()
     ProjectManager::instance().closeProject();
 }
 
+void Widget::onEditProjectInfo()
+{
+    ProjectManager::instance().editProjectInfo();
+}
+
 void Widget::onExit()
 {
     close();
@@ -112,6 +123,11 @@ void Widget::onProjectCreated()
         m_projectNameLabel->setText(tr("Project: %1").arg(pm.currentProjectName()));
     }
     
+    // 设置项目到主工作区
+    if (m_mainWorkspace && pm.currentProject()) {
+        m_mainWorkspace->setProject(pm.currentProject());
+    }
+    
     statusBar()->showMessage(tr("New project created"), 3000);
 }
 
@@ -123,6 +139,11 @@ void Widget::onProjectOpened()
     ProjectManager &pm = ProjectManager::instance();
     if (m_projectNameLabel) {
         m_projectNameLabel->setText(tr("Project: %1").arg(pm.currentProjectName()));
+    }
+    
+    // 设置项目到主工作区
+    if (m_mainWorkspace && pm.currentProject()) {
+        m_mainWorkspace->setProject(pm.currentProject());
     }
     
     statusBar()->showMessage(tr("Project opened: %1").arg(pm.currentFilePath()), 3000);
@@ -142,6 +163,11 @@ void Widget::onProjectClosed()
     updateWindowTitle();
     updateActions();
     
+    // 清除主工作区的项目
+    if (m_mainWorkspace) {
+        m_mainWorkspace->clearProject();
+    }
+    
     if (m_projectNameLabel) {
         m_projectNameLabel->setText(tr("No project"));
     }
@@ -150,6 +176,18 @@ void Widget::onProjectClosed()
     }
     
     statusBar()->showMessage(tr("Project closed"), 3000);
+}
+
+void Widget::onProjectInfoChanged()
+{
+    updateWindowTitle();
+    
+    ProjectManager &pm = ProjectManager::instance();
+    if (m_projectNameLabel && pm.hasCurrentProject()) {
+        m_projectNameLabel->setText(tr("Project: %1").arg(pm.currentProjectName()));
+    }
+    
+    statusBar()->showMessage(tr("Project information updated"), 3000);
 }
 
 void Widget::onProjectModifiedChanged(bool modified)
@@ -193,6 +231,10 @@ void Widget::createActions()
     m_closeProjectAction->setStatusTip(tr("Close the current FTA project"));
     connect(m_closeProjectAction, &QAction::triggered, this, &Widget::onCloseProject);
     
+    m_editProjectInfoAction = new QAction(tr("&Project Information..."), this);
+    m_editProjectInfoAction->setStatusTip(tr("Edit current project information"));
+    connect(m_editProjectInfoAction, &QAction::triggered, this, &Widget::onEditProjectInfo);
+    
     m_exitAction = new QAction(tr("E&xit"), this);
     m_exitAction->setShortcut(QKeySequence::Quit);
     m_exitAction->setStatusTip(tr("Exit the application"));
@@ -209,6 +251,7 @@ void Widget::createMenus()
     m_fileMenu->addAction(m_saveProjectAsAction);
     m_fileMenu->addSeparator();
     m_fileMenu->addAction(m_closeProjectAction);
+    m_fileMenu->addAction(m_editProjectInfoAction);
     m_fileMenu->addSeparator();
     m_fileMenu->addAction(m_exitAction);
 }
@@ -250,5 +293,25 @@ void Widget::updateActions()
     m_saveProjectAction->setEnabled(hasProject);
     m_saveProjectAsAction->setEnabled(hasProject);
     m_closeProjectAction->setEnabled(hasProject);
+    m_editProjectInfoAction->setEnabled(hasProject);
+}
+
+void Widget::createCentralWidget()
+{
+    // 创建主工作区
+    m_mainWorkspace = new MainWorkspace(this);
+    
+    // 连接主工作区的修改信号
+    connect(m_mainWorkspace, &MainWorkspace::workspaceModified,
+            this, &Widget::onWorkspaceModified);
+    
+    // 设置为中央部件
+    setCentralWidget(m_mainWorkspace);
+}
+
+void Widget::onWorkspaceModified()
+{
+    // 标记项目为已修改
+    ProjectManager::instance().setModified(true);
 }
 

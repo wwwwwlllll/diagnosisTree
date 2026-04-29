@@ -9,6 +9,9 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QVBoxLayout>
+
+class MainWorkspace;
 
 class Widget : public QMainWindow
 {
@@ -24,18 +27,22 @@ private slots:
     void onSaveProject();
     void onSaveProjectAs();
     void onCloseProject();
+    void onEditProjectInfo();
     void onExit();
     void onProjectCreated();
     void onProjectOpened();
     void onProjectSaved();
     void onProjectClosed();
+    void onProjectInfoChanged();
     void onProjectModifiedChanged(bool modified);
     void onProjectError(const QString &errorMessage);
+    void onWorkspaceModified();
 
 private:
     void createActions();
     void createMenus();
     void createStatusBar();
+    void createCentralWidget();
     void updateWindowTitle();
     void updateActions();
 
@@ -46,9 +53,12 @@ private:
     QAction *m_saveProjectAction;
     QAction *m_saveProjectAsAction;
     QAction *m_closeProjectAction;
+    QAction *m_editProjectInfoAction;
     QAction *m_exitAction;
     
     QLabel *m_projectNameLabel;
     QLabel *m_modifiedLabel;
+    
+    MainWorkspace *m_mainWorkspace;
 };
 #endif // WIDGET_H

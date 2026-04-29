@@ -21,6 +21,7 @@ public:
     QSharedPointer<Project> currentProject() const;
     
     void newProject();
+    void editProjectInfo();
     bool openProject(const QString &filePath);
     bool saveProject();
     bool saveProjectAs(const QString &filePath);
@@ -40,6 +41,7 @@ signals:
     void projectOpened();
     void projectSaved();
     void projectClosed();
+    void projectInfoChanged();
     void projectModifiedChanged(bool modified);
     void projectError(const QString &errorMessage);
 
