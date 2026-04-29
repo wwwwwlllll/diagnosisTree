@@ -106,6 +106,12 @@ public:
     void startConnection(const QString &parentEventId, const QPointF &startPos);
     
     /**
+     * @brief 完成连接操作
+     * @param childEventId 子事件ID
+     */
+    void completeConnection(const QString &childEventId);
+    
+    /**
      * @brief 结束连接操作
      */
     void endConnection();
@@ -114,6 +120,18 @@ public:
      * @brief 取消连接操作
      */
     void cancelConnection();
+    
+    /**
+     * @brief 检查是否正在连接
+     * @return 是否正在连接
+     */
+    bool isConnecting() const { return m_isConnecting; }
+    
+    /**
+     * @brief 获取正在连接的父事件ID
+     * @return 父事件ID
+     */
+    QString connectingParentId() const { return m_connectingParentId; }
     
     /**
      * @brief 更新所有连接线的位置

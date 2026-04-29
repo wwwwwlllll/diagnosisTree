@@ -260,6 +260,31 @@ private:
     QPainterPath getGateShape() const;
     
     /**
+     * @brief 检查是否是逻辑门节点
+     * @return 是否是逻辑门节点
+     */
+    bool isGateNode() const;
+    
+    /**
+     * @brief 根据门类型获取形状路径
+     * @param gateType 门类型
+     * @return 形状路径
+     */
+    QPainterPath getGateShapePath(GateType gateType) const;
+    
+    /**
+     * @brief 绘制逻辑门符号
+     * @param painter 画家对象
+     */
+    void drawGateSymbol(QPainter *painter) const;
+    
+    /**
+     * @brief 检查场景是否处于连接模式
+     * @return 是否处于连接模式
+     */
+    bool isSceneInConnectingMode() const;
+    
+    /**
      * @brief 初始化右键菜单
      */
     void initContextMenu();

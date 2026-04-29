@@ -197,6 +197,28 @@ void FTAGraphicsScene::startConnection(const QString &parentEventId, const QPoin
     addItem(m_tempConnectionLine);
 }
 
+void FTAGraphicsScene::completeConnection(const QString &childEventId)
+{
+    if (!m_isConnecting) {
+        return;
+    }
+    
+    if (m_connectingParentId.isEmpty() || childEventId.isEmpty()) {
+        endConnection();
+        return;
+    }
+    
+    if (m_connectingParentId == childEventId) {
+        endConnection();
+        return;
+    }
+    
+    // 发出连接创建信号
+    emit connectionCreated(m_connectingParentId, childEventId);
+    
+    endConnection();
+}
+
 void FTAGraphicsScene::endConnection()
 {
     m_isConnecting = false;
