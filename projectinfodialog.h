@@ -138,6 +138,8 @@ private:
     bool m_isNewProject;              ///< 是否为新建项目
 
     // UI组件
+    QGroupBox *m_projectInfoGroup;    ///< 项目信息分组框
+    QGroupBox *m_equipmentInfoGroup;  ///< 设备信息分组框
     QLineEdit *m_projectNameEdit;     ///< 项目名称输入框
     QTextEdit *m_projectDescriptionEdit; ///< 项目描述输入框
     QLineEdit *m_projectVersionEdit;  ///< 项目版本输入框

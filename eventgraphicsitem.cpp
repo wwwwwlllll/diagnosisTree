@@ -7,14 +7,20 @@
 #include <QMessageBox>
 
 EventGraphicsItem::EventGraphicsItem(QSharedPointer<Event> event, QGraphicsItem *parent)
-    : QGraphicsItem(parent)
+    : QObject()
+    , QGraphicsItem(parent)
     , m_event(event)
     , m_nodeWidth(120.0)
     , m_nodeHeight(60.0)
-    , m_isMoving(false)
+    , m_defaultPen(Qt::black, 2)
+    , m_selectedPen(Qt::blue, 3)
+    , m_defaultBrush(QColor(230, 230, 230))
+    , m_selectedBrush(QColor(200, 200, 200))
+    , m_textFont("Arial", 10, QFont::Normal)
     , m_contextMenu(nullptr)
     , m_editAction(nullptr)
     , m_deleteAction(nullptr)
+    , m_isMoving(false)
 {
     // 设置项标志
     setFlag(ItemIsSelectable, true);
@@ -23,10 +29,6 @@ EventGraphicsItem::EventGraphicsItem(QSharedPointer<Event> event, QGraphicsItem 
     
     // 设置Z值，使连接线在下方
     setZValue(10.0);
-    
-    // 初始化外观配置
-    m_defaultPen = QPen(Qt::black, 2);
-    m_selectedPen = QPen(Qt::blue, 3);
     
     // 根据事件类型设置不同的颜色
     if (m_event) {
@@ -52,12 +54,7 @@ EventGraphicsItem::EventGraphicsItem(QSharedPointer<Event> event, QGraphicsItem 
                 m_selectedBrush = QBrush(QColor(200, 200, 200));
                 break;
         }
-    } else {
-        m_defaultBrush = QBrush(QColor(230, 230, 230));
-        m_selectedBrush = QBrush(QColor(200, 200, 200));
     }
-    
-    m_textFont = QFont("Arial", 10, QFont::Normal);
     
     // 初始化右键菜单
     initContextMenu();

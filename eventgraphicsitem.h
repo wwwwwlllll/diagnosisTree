@@ -1,6 +1,7 @@
 #ifndef EVENTGRAPHICSITEM_H
 #define EVENTGRAPHICSITEM_H
 
+#include <QObject>
 #include <QGraphicsItem>
 #include <QPainter>
 #include <QStyleOptionGraphicsItem>
@@ -32,8 +33,11 @@
  * - 基本事件(BasicEvent): 圆形
  * - 未展开事件(UndevelopedEvent): 菱形
  */
-class EventGraphicsItem : public QGraphicsItem
+class EventGraphicsItem : public QObject, public QGraphicsItem
 {
+    Q_OBJECT
+    Q_INTERFACES(QGraphicsItem)
+
 public:
     /**
      * @brief 图形项类型枚举
