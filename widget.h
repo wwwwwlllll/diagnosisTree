@@ -13,6 +13,7 @@
 
 class MainWorkspace;
 class QualitativeAnalysisDialog;
+class QuantitativeAnalysisDialog;
 
 /**
  * @brief 主窗口类
@@ -40,6 +41,7 @@ private slots:
     
     // 分析菜单槽函数
     void onQualitativeAnalysis();
+    void onQuantitativeAnalysis();
     
     // 项目管理器信号槽函数
     void onProjectCreated();
@@ -74,6 +76,7 @@ private:
     
     // 分析菜单动作
     QAction *m_qualitativeAnalysisAction;  ///< 定性分析动作
+    QAction *m_quantitativeAnalysisAction; ///< 定量分析动作
     
     // 状态栏标签
     QLabel *m_projectNameLabel;

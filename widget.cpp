@@ -2,6 +2,7 @@
 #include "projectmanager.h"
 #include "mainworkspace.h"
 #include "qualitativeanalysisdialog.h"
+#include "quantitativeanalysisdialog.h"
 
 Widget::Widget(QWidget *parent)
     : QMainWindow(parent)
@@ -15,6 +16,7 @@ Widget::Widget(QWidget *parent)
     , m_editProjectInfoAction(nullptr)
     , m_exitAction(nullptr)
     , m_qualitativeAnalysisAction(nullptr)
+    , m_quantitativeAnalysisAction(nullptr)
     , m_projectNameLabel(nullptr)
     , m_modifiedLabel(nullptr)
     , m_mainWorkspace(nullptr)
@@ -223,6 +225,21 @@ void Widget::onQualitativeAnalysis()
     dialog.exec();
 }
 
+void Widget::onQuantitativeAnalysis()
+{
+    ProjectManager &pm = ProjectManager::instance();
+    
+    if (!pm.hasCurrentProject()) {
+        QMessageBox::information(this, tr("Information"), 
+            tr("Please open a project first before performing analysis."));
+        return;
+    }
+    
+    QuantitativeAnalysisDialog dialog(this);
+    dialog.setProject(pm.currentProject());
+    dialog.exec();
+}
+
 void Widget::createActions()
 {
     m_newProjectAction = new QAction(tr("&New Project"), this);
@@ -265,6 +282,13 @@ void Widget::createActions()
         tr("Perform qualitative analysis: minimal cut sets, structural importance, etc."));
     connect(m_qualitativeAnalysisAction, &QAction::triggered, 
             this, &Widget::onQualitativeAnalysis);
+    
+    m_quantitativeAnalysisAction = new QAction(tr("&Quantitative Analysis..."), this);
+    m_quantitativeAnalysisAction->setShortcut(QKeySequence("F7"));
+    m_quantitativeAnalysisAction->setStatusTip(
+        tr("Perform quantitative analysis: probability calculation, importance analysis, etc."));
+    connect(m_quantitativeAnalysisAction, &QAction::triggered, 
+            this, &Widget::onQuantitativeAnalysis);
 }
 
 void Widget::createMenus()
@@ -284,6 +308,7 @@ void Widget::createMenus()
     // 分析菜单
     m_analysisMenu = menuBar()->addMenu(tr("&Analysis"));
     m_analysisMenu->addAction(m_qualitativeAnalysisAction);
+    m_analysisMenu->addAction(m_quantitativeAnalysisAction);
 }
 
 void Widget::createStatusBar()

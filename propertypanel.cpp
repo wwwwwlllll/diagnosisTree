@@ -2,6 +2,7 @@
 #include <QHBoxLayout>
 #include <QSpacerItem>
 #include <QMessageBox>
+#include <cmath>
 
 PropertyPanel::PropertyPanel(QWidget *parent)
     : QWidget(parent)
@@ -19,8 +20,15 @@ PropertyPanel::PropertyPanel(QWidget *parent)
     , m_eventTypeCombo(nullptr)
     , m_gateTypeCombo(nullptr)
     , m_probabilityGroup(nullptr)
+    , m_probabilityInputModeCombo(nullptr)
     , m_probabilitySpin(nullptr)
     , m_probabilityUnitEdit(nullptr)
+    , m_failureRateWidget(nullptr)
+    , m_failureRateSpin(nullptr)
+    , m_failureRateUnitCombo(nullptr)
+    , m_missionTimeSpin(nullptr)
+    , m_missionTimeUnitCombo(nullptr)
+    , m_calculatedProbabilityLabel(nullptr)
     , m_relationsGroup(nullptr)
     , m_childEventsLabel(nullptr)
     , m_childEventsList(nullptr)
@@ -249,23 +257,82 @@ void PropertyPanel::createEventPropertiesPage()
     
     scrollLayout->addWidget(m_basicInfoGroup);
     
-    // 概率信息分组
     m_probabilityGroup = new QGroupBox(tr("Probability Information"));
-    QFormLayout *probLayout = new QFormLayout(m_probabilityGroup);
-    probLayout->setSpacing(8);
+    QVBoxLayout *probGroupLayout = new QVBoxLayout(m_probabilityGroup);
+    probGroupLayout->setSpacing(8);
     
-    // 概率值
+    QHBoxLayout *modeLayout = new QHBoxLayout();
+    QLabel *modeLabel = new QLabel(tr("Input Mode:"));
+    m_probabilityInputModeCombo = new QComboBox();
+    m_probabilityInputModeCombo->addItem(tr("Direct Probability"), static_cast<int>(Event::ProbabilityInputMode::DirectProbability));
+    m_probabilityInputModeCombo->addItem(tr("Failure Rate + Mission Time"), static_cast<int>(Event::ProbabilityInputMode::FailureRateWithTime));
+    modeLayout->addWidget(modeLabel);
+    modeLayout->addWidget(m_probabilityInputModeCombo);
+    modeLayout->addStretch();
+    probGroupLayout->addLayout(modeLayout);
+    
+    QWidget *directProbWidget = new QWidget();
+    QFormLayout *directProbLayout = new QFormLayout(directProbWidget);
+    directProbLayout->setContentsMargins(0, 0, 0, 0);
+    directProbLayout->setSpacing(8);
+    
     m_probabilitySpin = new QDoubleSpinBox();
     m_probabilitySpin->setRange(0.0, 1.0);
-    m_probabilitySpin->setDecimals(6);
-    m_probabilitySpin->setSingleStep(0.001);
-    m_probabilitySpin->setToolTip(tr("Probability value between 0 and 1"));
-    probLayout->addRow(tr("Probability:"), m_probabilitySpin);
+    m_probabilitySpin->setDecimals(10);
+    m_probabilitySpin->setSingleStep(0.0001);
+    m_probabilitySpin->setToolTip(tr("Probability value, must be between 0 and 1"));
+    directProbLayout->addRow(tr("Probability:"), m_probabilitySpin);
     
-    // 概率单位
     m_probabilityUnitEdit = new QLineEdit();
     m_probabilityUnitEdit->setPlaceholderText(tr("e.g., per hour, per mission"));
-    probLayout->addRow(tr("Unit:"), m_probabilityUnitEdit);
+    directProbLayout->addRow(tr("Unit:"), m_probabilityUnitEdit);
+    
+    probGroupLayout->addWidget(directProbWidget);
+    
+    m_failureRateWidget = new QWidget();
+    QFormLayout *frLayout = new QFormLayout(m_failureRateWidget);
+    frLayout->setContentsMargins(0, 0, 0, 0);
+    frLayout->setSpacing(8);
+    
+    QHBoxLayout *frInputLayout = new QHBoxLayout();
+    m_failureRateSpin = new QDoubleSpinBox();
+    m_failureRateSpin->setRange(0.0, 1.0);
+    m_failureRateSpin->setDecimals(10);
+    m_failureRateSpin->setSingleStep(0.000001);
+    m_failureRateSpin->setToolTip(tr("Failure rate λ"));
+    m_failureRateUnitCombo = new QComboBox();
+    m_failureRateUnitCombo->addItem(tr("1/hour"), "1/hour");
+    m_failureRateUnitCombo->addItem(tr("1/day"), "1/day");
+    m_failureRateUnitCombo->addItem(tr("1/year"), "1/year");
+    m_failureRateUnitCombo->addItem(tr("1/mission"), "1/mission");
+    frInputLayout->addWidget(m_failureRateSpin, 1);
+    frInputLayout->addWidget(m_failureRateUnitCombo);
+    frLayout->addRow(tr("Failure Rate (λ):"), frInputLayout);
+    
+    QHBoxLayout *mtInputLayout = new QHBoxLayout();
+    m_missionTimeSpin = new QDoubleSpinBox();
+    m_missionTimeSpin->setRange(0.0, 1000000.0);
+    m_missionTimeSpin->setDecimals(2);
+    m_missionTimeSpin->setSingleStep(1.0);
+    m_missionTimeSpin->setToolTip(tr("Mission time t"));
+    m_missionTimeUnitCombo = new QComboBox();
+    m_missionTimeUnitCombo->addItem(tr("hour"), "hour");
+    m_missionTimeUnitCombo->addItem(tr("day"), "day");
+    m_missionTimeUnitCombo->addItem(tr("year"), "year");
+    m_missionTimeUnitCombo->addItem(tr("mission"), "mission");
+    mtInputLayout->addWidget(m_missionTimeSpin, 1);
+    mtInputLayout->addWidget(m_missionTimeUnitCombo);
+    frLayout->addRow(tr("Mission Time (t):"), mtInputLayout);
+    
+    m_calculatedProbabilityLabel = new QLabel();
+    m_calculatedProbabilityLabel->setStyleSheet("font-weight: bold; color: darkblue;");
+    frLayout->addRow(tr("Calculated P=1-e^(-λt):"), m_calculatedProbabilityLabel);
+    
+    QLabel *formulaLabel = new QLabel(tr("Formula: P = 1 - e^(-λ × t)"));
+    formulaLabel->setStyleSheet("color: gray; font-size: 11px;");
+    frLayout->addRow("", formulaLabel);
+    
+    probGroupLayout->addWidget(m_failureRateWidget);
     
     scrollLayout->addWidget(m_probabilityGroup);
     
@@ -310,7 +377,6 @@ void PropertyPanel::createEventPropertiesPage()
 
 void PropertyPanel::connectSignalsAndSlots()
 {
-    // 基本信息
     connect(m_eventNameEdit, &QLineEdit::textChanged,
             this, &PropertyPanel::onPropertyChanged);
     connect(m_eventDescriptionEdit, &QTextEdit::textChanged,
@@ -320,13 +386,22 @@ void PropertyPanel::connectSignalsAndSlots()
     connect(m_gateTypeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &PropertyPanel::onPropertyChanged);
     
-    // 概率信息
+    connect(m_probabilityInputModeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PropertyPanel::onProbabilityInputModeChanged);
     connect(m_probabilitySpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
             this, &PropertyPanel::onPropertyChanged);
     connect(m_probabilityUnitEdit, &QLineEdit::textChanged,
             this, &PropertyPanel::onPropertyChanged);
     
-    // 按钮
+    connect(m_failureRateSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &PropertyPanel::onFailureRateOrTimeChanged);
+    connect(m_failureRateUnitCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PropertyPanel::onPropertyChanged);
+    connect(m_missionTimeSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &PropertyPanel::onFailureRateOrTimeChanged);
+    connect(m_missionTimeUnitCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PropertyPanel::onPropertyChanged);
+    
     connect(m_applyButton, &QPushButton::clicked,
             this, &PropertyPanel::onApplyClicked);
     connect(m_resetButton, &QPushButton::clicked,
@@ -372,9 +447,28 @@ void PropertyPanel::loadEventToUi(const QSharedPointer<Event> &event)
         m_gateTypeCombo->setCurrentIndex(gateIndex);
     }
     
-    // 概率信息
+    int modeIndex = m_probabilityInputModeCombo->findData(
+        static_cast<int>(event->probabilityInputMode()));
+    if (modeIndex >= 0) {
+        m_probabilityInputModeCombo->setCurrentIndex(modeIndex);
+    }
+    
     m_probabilitySpin->setValue(event->probability());
     m_probabilityUnitEdit->setText(event->probabilityUnit());
+    
+    m_failureRateSpin->setValue(event->failureRate());
+    int frUnitIndex = m_failureRateUnitCombo->findData(event->failureRateUnit());
+    if (frUnitIndex >= 0) {
+        m_failureRateUnitCombo->setCurrentIndex(frUnitIndex);
+    }
+    
+    m_missionTimeSpin->setValue(event->missionTime());
+    int mtUnitIndex = m_missionTimeUnitCombo->findData(event->missionTimeUnit());
+    if (mtUnitIndex >= 0) {
+        m_missionTimeUnitCombo->setCurrentIndex(mtUnitIndex);
+    }
+    
+    updateCalculatedProbability();
     
     // 子事件列表
     QList<QString> childIds = event->childEventIds();
@@ -409,25 +503,32 @@ void PropertyPanel::saveUiToEvent(const QSharedPointer<Event> &event)
         return;
     }
     
-    // 基本信息
     event->setName(m_eventNameEdit->text().trimmed());
     event->setDescription(m_eventDescriptionEdit->toPlainText().trimmed());
     
-    // 事件类型
     if (m_eventTypeCombo->currentIndex() >= 0) {
         QString typeStr = m_eventTypeCombo->currentData().toString();
         event->setType(Event::stringToEventType(typeStr));
     }
     
-    // 门类型
     if (m_gateTypeCombo->currentIndex() >= 0) {
         QString gateStr = m_gateTypeCombo->currentData().toString();
         event->setGateType(Event::stringToGateType(gateStr));
     }
     
-    // 概率信息
+    if (m_probabilityInputModeCombo->currentIndex() >= 0) {
+        int modeData = m_probabilityInputModeCombo->currentData().toInt();
+        event->setProbabilityInputMode(static_cast<Event::ProbabilityInputMode>(modeData));
+    }
+    
     event->setProbability(m_probabilitySpin->value());
     event->setProbabilityUnit(m_probabilityUnitEdit->text().trimmed());
+    
+    event->setFailureRate(m_failureRateSpin->value());
+    event->setFailureRateUnit(m_failureRateUnitCombo->currentData().toString());
+    
+    event->setMissionTime(m_missionTimeSpin->value());
+    event->setMissionTimeUnit(m_missionTimeUnitCombo->currentData().toString());
 }
 
 void PropertyPanel::updateUiEnabledState()
@@ -439,12 +540,96 @@ void PropertyPanel::updateUiEnabledState()
     QString typeStr = m_eventTypeCombo->currentData().toString();
     EventType type = Event::stringToEventType(typeStr);
     
-    // 门类型仅对顶部事件和中间事件可用
     bool gateEnabled = (type == EventType::TopEvent || type == EventType::IntermediateEvent);
     m_gateTypeCombo->setEnabled(gateEnabled);
     
-    // 概率主要对基本事件和未展开事件有意义，但其他事件也可以设置
-    // 所以不禁用概率控件
+    updateProbabilityInputModeDisplay();
+}
+
+void PropertyPanel::updateProbabilityInputModeDisplay()
+{
+    if (m_isLoading || !m_probabilityInputModeCombo) {
+        return;
+    }
+    
+    if (m_probabilityInputModeCombo->currentIndex() < 0) {
+        return;
+    }
+    
+    int modeData = m_probabilityInputModeCombo->currentData().toInt();
+    Event::ProbabilityInputMode mode = static_cast<Event::ProbabilityInputMode>(modeData);
+    
+    QWidget *directProbWidget = nullptr;
+    if (m_probabilityGroup && m_probabilityGroup->layout()) {
+        QLayoutItem *item = m_probabilityGroup->layout()->itemAt(1);
+        if (item && item->widget()) {
+            directProbWidget = item->widget();
+        }
+    }
+    
+    if (mode == Event::ProbabilityInputMode::DirectProbability) {
+        if (directProbWidget) directProbWidget->setVisible(true);
+        if (m_failureRateWidget) m_failureRateWidget->setVisible(false);
+    } else {
+        if (directProbWidget) directProbWidget->setVisible(false);
+        if (m_failureRateWidget) m_failureRateWidget->setVisible(true);
+    }
+}
+
+void PropertyPanel::updateCalculatedProbability()
+{
+    if (!m_failureRateSpin || !m_missionTimeSpin || !m_calculatedProbabilityLabel) {
+        return;
+    }
+    
+    double lambda = m_failureRateSpin->value();
+    double t = m_missionTimeSpin->value();
+    
+    if (lambda <= 0.0 || t <= 0.0) {
+        m_calculatedProbabilityLabel->setText(tr("Invalid: λ and t must be > 0"));
+        return;
+    }
+    
+    double lambda_t = lambda * t;
+    double calculatedProb;
+    
+    if (lambda_t > 700.0) {
+        calculatedProb = 1.0;
+    } else {
+        calculatedProb = 1.0 - std::exp(-lambda_t);
+    }
+    
+    QString probText;
+    if (calculatedProb == 1.0) {
+        probText = "1.0 (λt too large)";
+    } else if (calculatedProb < 0.0001 || calculatedProb > 0.9999) {
+        probText = QString::number(calculatedProb, 'e', 6);
+    } else {
+        probText = QString::number(calculatedProb, 'f', 8);
+    }
+    
+    m_calculatedProbabilityLabel->setText(probText);
+}
+
+void PropertyPanel::onProbabilityInputModeChanged(int index)
+{
+    Q_UNUSED(index)
+    if (m_isLoading) {
+        return;
+    }
+    
+    updateProbabilityInputModeDisplay();
+    onPropertyChanged();
+}
+
+void PropertyPanel::onFailureRateOrTimeChanged()
+{
+    if (m_isLoading) {
+        return;
+    }
+    
+    updateCalculatedProbability();
+    onPropertyChanged();
 }
 
 bool PropertyPanel::hasUnsavedChanges() const
@@ -484,13 +669,35 @@ bool PropertyPanel::hasUnsavedChanges() const
         }
     }
     
-    // 比较概率
     if (m_probabilitySpin->value() != event->probability()) {
         return true;
     }
     
-    // 比较概率单位
     if (m_probabilityUnitEdit->text().trimmed() != event->probabilityUnit()) {
+        return true;
+    }
+    
+    if (m_probabilityInputModeCombo->currentIndex() >= 0) {
+        int modeData = m_probabilityInputModeCombo->currentData().toInt();
+        Event::ProbabilityInputMode currentMode = static_cast<Event::ProbabilityInputMode>(modeData);
+        if (currentMode != event->probabilityInputMode()) {
+            return true;
+        }
+    }
+    
+    if (m_failureRateSpin->value() != event->failureRate()) {
+        return true;
+    }
+    
+    if (m_failureRateUnitCombo->currentData().toString() != event->failureRateUnit()) {
+        return true;
+    }
+    
+    if (m_missionTimeSpin->value() != event->missionTime()) {
+        return true;
+    }
+    
+    if (m_missionTimeUnitCombo->currentData().toString() != event->missionTimeUnit()) {
         return true;
     }
     

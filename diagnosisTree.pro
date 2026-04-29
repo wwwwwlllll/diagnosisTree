@@ -30,6 +30,8 @@ SOURCES += \
     propertypanel.cpp \
     qualitativeanalysis.cpp \
     qualitativeanalysisdialog.cpp \
+    quantitativeanalysis.cpp \
+    quantitativeanalysisdialog.cpp \
     symbollibraryitem.cpp \
     symbollibrarypanel.cpp \
     widget.cpp
@@ -48,6 +50,8 @@ HEADERS += \
     propertypanel.h \
     qualitativeanalysis.h \
     qualitativeanalysisdialog.h \
+    quantitativeanalysis.h \
+    quantitativeanalysisdialog.h \
     symbollibraryitem.h \
     symbollibrarypanel.h \
     widget.h

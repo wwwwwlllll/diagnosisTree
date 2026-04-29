@@ -75,26 +75,17 @@ signals:
     void eventModified(const QString &eventId);
 
 private slots:
-    /**
-     * @brief 处理应用按钮点击
-     */
     void onApplyClicked();
     
-    /**
-     * @brief 处理重置按钮点击
-     */
     void onResetClicked();
     
-    /**
-     * @brief 处理事件类型改变
-     * @param index 新的索引
-     */
     void onEventTypeChanged(int index);
     
-    /**
-     * @brief 处理任何属性变化
-     */
     void onPropertyChanged();
+    
+    void onProbabilityInputModeChanged(int index);
+    
+    void onFailureRateOrTimeChanged();
 
 private:
     /**
@@ -156,6 +147,9 @@ private:
      * @brief 更新按钮状态
      */
     void updateButtonStates();
+    
+    void updateProbabilityInputModeDisplay();
+    void updateCalculatedProbability();
 
     QSharedPointer<Project> m_project;  ///< 当前项目指针
     QString m_currentEventId;            ///< 当前显示的事件ID
@@ -178,8 +172,16 @@ private:
     QComboBox *m_gateTypeCombo;          ///< 门类型组合框
     
     QGroupBox *m_probabilityGroup;       ///< 概率信息分组
+    QComboBox *m_probabilityInputModeCombo; ///< 概率输入模式选择
     QDoubleSpinBox *m_probabilitySpin;   ///< 概率值输入框
     QLineEdit *m_probabilityUnitEdit;    ///< 概率单位输入框
+    
+    QWidget *m_failureRateWidget;        ///< 失效率+任务时间输入区域
+    QDoubleSpinBox *m_failureRateSpin;   ///< 失效率输入框
+    QComboBox *m_failureRateUnitCombo;   ///< 失效率单位选择
+    QDoubleSpinBox *m_missionTimeSpin;   ///< 任务时间输入框
+    QComboBox *m_missionTimeUnitCombo;   ///< 任务时间单位选择
+    QLabel *m_calculatedProbabilityLabel; ///< 计算出的概率显示
     
     QGroupBox *m_relationsGroup;         ///< 关系信息分组
     QLabel *m_childEventsLabel;          ///< 子事件标签

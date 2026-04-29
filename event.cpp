@@ -1,11 +1,17 @@
 #include "event.h"
 #include <QJsonValue>
+#include <cmath>
 
 Event::Event()
     : m_type(EventType::BasicEvent)
     , m_gateType(GateType::OR)
     , m_probability(0.0)
     , m_probabilityUnit("")
+    , m_failureRate(0.0)
+    , m_failureRateUnit("1/hour")
+    , m_missionTime(0.0)
+    , m_missionTimeUnit("hour")
+    , m_probabilityInputMode(ProbabilityInputMode::DirectProbability)
     , m_positionX(0.0)
     , m_positionY(0.0)
 {
@@ -19,6 +25,11 @@ Event::Event(const QString &id, const QString &name, EventType type)
     , m_gateType(GateType::OR)
     , m_probability(0.0)
     , m_probabilityUnit("")
+    , m_failureRate(0.0)
+    , m_failureRateUnit("1/hour")
+    , m_missionTime(0.0)
+    , m_missionTimeUnit("hour")
+    , m_probabilityInputMode(ProbabilityInputMode::DirectProbability)
     , m_positionX(0.0)
     , m_positionY(0.0)
 {
@@ -98,6 +109,72 @@ void Event::setProbabilityUnit(const QString &unit)
     m_probabilityUnit = unit;
 }
 
+double Event::failureRate() const
+{
+    return m_failureRate;
+}
+
+void Event::setFailureRate(double failureRate)
+{
+    m_failureRate = failureRate;
+}
+
+QString Event::failureRateUnit() const
+{
+    return m_failureRateUnit;
+}
+
+void Event::setFailureRateUnit(const QString &unit)
+{
+    m_failureRateUnit = unit;
+}
+
+double Event::missionTime() const
+{
+    return m_missionTime;
+}
+
+void Event::setMissionTime(double missionTime)
+{
+    m_missionTime = missionTime;
+}
+
+QString Event::missionTimeUnit() const
+{
+    return m_missionTimeUnit;
+}
+
+void Event::setMissionTimeUnit(const QString &unit)
+{
+    m_missionTimeUnit = unit;
+}
+
+Event::ProbabilityInputMode Event::probabilityInputMode() const
+{
+    return m_probabilityInputMode;
+}
+
+void Event::setProbabilityInputMode(Event::ProbabilityInputMode mode)
+{
+    m_probabilityInputMode = mode;
+}
+
+double Event::calculateEffectiveProbability() const
+{
+    if (m_probabilityInputMode == ProbabilityInputMode::DirectProbability) {
+        return m_probability;
+    } else {
+        if (m_failureRate <= 0.0 || m_missionTime <= 0.0) {
+            return 0.0;
+        }
+        double lambda_t = m_failureRate * m_missionTime;
+        if (lambda_t > 700.0) {
+            return 1.0;
+        }
+        return 1.0 - std::exp(-lambda_t);
+    }
+}
+
 QList<QString> Event::childEventIds() const
 {
     return m_childEventIds;
@@ -150,6 +227,12 @@ QJsonObject Event::toJson() const
     json["gateType"] = gateTypeToString(m_gateType);
     json["probability"] = m_probability;
     json["probabilityUnit"] = m_probabilityUnit;
+    json["failureRate"] = m_failureRate;
+    json["failureRateUnit"] = m_failureRateUnit;
+    json["missionTime"] = m_missionTime;
+    json["missionTimeUnit"] = m_missionTimeUnit;
+    json["probabilityInputMode"] = m_probabilityInputMode == ProbabilityInputMode::DirectProbability 
+        ? "DirectProbability" : "FailureRateWithTime";
     
     QJsonArray childIdsArray;
     for (const QString &childId : m_childEventIds) {
@@ -191,6 +274,31 @@ void Event::fromJson(const QJsonObject &json)
     
     if (json.contains("probabilityUnit") && json["probabilityUnit"].isString()) {
         m_probabilityUnit = json["probabilityUnit"].toString();
+    }
+    
+    if (json.contains("failureRate") && json["failureRate"].isDouble()) {
+        m_failureRate = json["failureRate"].toDouble();
+    }
+    
+    if (json.contains("failureRateUnit") && json["failureRateUnit"].isString()) {
+        m_failureRateUnit = json["failureRateUnit"].toString();
+    }
+    
+    if (json.contains("missionTime") && json["missionTime"].isDouble()) {
+        m_missionTime = json["missionTime"].toDouble();
+    }
+    
+    if (json.contains("missionTimeUnit") && json["missionTimeUnit"].isString()) {
+        m_missionTimeUnit = json["missionTimeUnit"].toString();
+    }
+    
+    if (json.contains("probabilityInputMode") && json["probabilityInputMode"].isString()) {
+        QString modeStr = json["probabilityInputMode"].toString();
+        if (modeStr == "FailureRateWithTime") {
+            m_probabilityInputMode = ProbabilityInputMode::FailureRateWithTime;
+        } else {
+            m_probabilityInputMode = ProbabilityInputMode::DirectProbability;
+        }
     }
     
     if (json.contains("childEventIds") && json["childEventIds"].isArray()) {

@@ -56,6 +56,28 @@ public:
     QString probabilityUnit() const;
     void setProbabilityUnit(const QString &unit);
 
+    double failureRate() const;
+    void setFailureRate(double failureRate);
+
+    QString failureRateUnit() const;
+    void setFailureRateUnit(const QString &unit);
+
+    double missionTime() const;
+    void setMissionTime(double missionTime);
+
+    QString missionTimeUnit() const;
+    void setMissionTimeUnit(const QString &unit);
+
+    enum class ProbabilityInputMode {
+        DirectProbability,
+        FailureRateWithTime
+    };
+
+    ProbabilityInputMode probabilityInputMode() const;
+    void setProbabilityInputMode(ProbabilityInputMode mode);
+
+    double calculateEffectiveProbability() const;
+
     QList<QString> childEventIds() const;
     void setChildEventIds(const QList<QString> &childIds);
     void addChildEventId(const QString &childId);
@@ -84,6 +106,11 @@ private:
     GateType m_gateType;
     double m_probability;
     QString m_probabilityUnit;
+    double m_failureRate;
+    QString m_failureRateUnit;
+    double m_missionTime;
+    QString m_missionTimeUnit;
+    ProbabilityInputMode m_probabilityInputMode;
     QList<QString> m_childEventIds;
     double m_positionX;
     double m_positionY;
