@@ -291,8 +291,11 @@ double QuantitativeAnalysis::calculateCutSetProbability(
     for (const QString &eventId : cutSet.basicEventIds) {
         if (probabilities.contains(eventId)) {
             double eventProb = probabilities[eventId];
-            if (eventProb <= 0.0 || eventProb >= 1.0) {
+            if (eventProb <= 0.0 || NumberUtils::isNearZero(eventProb)) {
                 return 0.0;
+            }
+            if (eventProb >= 1.0) {
+                continue;
             }
             probability *= eventProb;
         } else {
@@ -309,9 +312,7 @@ double QuantitativeAnalysis::calculateProbabilityImportance(
     const QList<MinimalCutSet> &cutSets,
     double topEventProbability)
 {
-    if (topEventProbability <= 0.0 || topEventProbability >= 1.0) {
-        return 0.0;
-    }
+    Q_UNUSED(topEventProbability)
     
     QMap<QString, double> probWithEventOne = probabilities;
     probWithEventOne[eventId] = 1.0;

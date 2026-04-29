@@ -1301,7 +1301,12 @@ void QuantitativeAnalysisDialog::updateImportanceBarChart()
     }
     
     QChart *chart = m_importanceChartView->chart();
-    chart->removeAllSeries();
+    
+    QList<QAbstractSeries *> seriesList = chart->series();
+    for (QAbstractSeries *s : seriesList) {
+        chart->removeSeries(s);
+        delete s;
+    }
     
     QList<QAbstractAxis *> axes = chart->axes();
     for (QAbstractAxis *axis : axes) {
@@ -1381,7 +1386,12 @@ void QuantitativeAnalysisDialog::updateCutSetContributionPieChart()
     }
     
     QChart *chart = m_cutSetPieChartView->chart();
-    chart->removeAllSeries();
+    
+    QList<QAbstractSeries *> seriesList = chart->series();
+    for (QAbstractSeries *s : seriesList) {
+        chart->removeSeries(s);
+        delete s;
+    }
     
     if (m_quantitativeResult.cutSetsWithProbability.isEmpty()) {
         return;
@@ -1441,7 +1451,12 @@ void QuantitativeAnalysisDialog::updateCutSetProbabilityChart()
     }
     
     QChart *chart = m_cutSetProbChartView->chart();
-    chart->removeAllSeries();
+    
+    QList<QAbstractSeries *> seriesList = chart->series();
+    for (QAbstractSeries *s : seriesList) {
+        chart->removeSeries(s);
+        delete s;
+    }
     
     QList<QAbstractAxis *> axes = chart->axes();
     for (QAbstractAxis *axis : axes) {
@@ -1539,19 +1554,31 @@ void QuantitativeAnalysisDialog::clearAllDisplays()
     
     if (m_importanceChartView) {
         QChart *chart = m_importanceChartView->chart();
-        chart->removeAllSeries();
+        QList<QAbstractSeries *> seriesList = chart->series();
+        for (QAbstractSeries *s : seriesList) {
+            chart->removeSeries(s);
+            delete s;
+        }
         chart->setTitle(tr("重要度排序"));
     }
     
     if (m_cutSetPieChartView) {
         QChart *chart = m_cutSetPieChartView->chart();
-        chart->removeAllSeries();
+        QList<QAbstractSeries *> seriesList = chart->series();
+        for (QAbstractSeries *s : seriesList) {
+            chart->removeSeries(s);
+            delete s;
+        }
         chart->setTitle(tr("割集概率分布"));
     }
     
     if (m_cutSetProbChartView) {
         QChart *chart = m_cutSetProbChartView->chart();
-        chart->removeAllSeries();
+        QList<QAbstractSeries *> seriesList = chart->series();
+        for (QAbstractSeries *s : seriesList) {
+            chart->removeSeries(s);
+            delete s;
+        }
         chart->setTitle(tr("割集概率分布"));
     }
 }
