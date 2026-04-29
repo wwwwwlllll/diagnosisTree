@@ -16,10 +16,36 @@ DEFINES += QT_DEPRECATED_WARNINGS
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
+    connectiongraphicsitem.cpp \
+    event.cpp \
+    eventgraphicsitem.cpp \
+    eventpanel.cpp \
+    ftagraphicsscene.cpp \
+    ftagraphicsview.cpp \
     main.cpp \
+    mainworkspace.cpp \
+    project.cpp \
+    projectinfodialog.cpp \
+    projectmanager.cpp \
+    propertypanel.cpp \
+    symbollibraryitem.cpp \
+    symbollibrarypanel.cpp \
     widget.cpp
 
 HEADERS += \
+    connectiongraphicsitem.h \
+    event.h \
+    eventgraphicsitem.h \
+    eventpanel.h \
+    ftagraphicsscene.h \
+    ftagraphicsview.h \
+    mainworkspace.h \
+    project.h \
+    projectinfodialog.h \
+    projectmanager.h \
+    propertypanel.h \
+    symbollibraryitem.h \
+    symbollibrarypanel.h \
     widget.h
 
 # Default rules for deployment.
