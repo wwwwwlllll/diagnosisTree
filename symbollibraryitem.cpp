@@ -349,7 +349,7 @@ void SymbolLibraryItem::mouseMoveEvent(QMouseEvent *event)
     drag->exec(Qt::CopyAction);
 }
 
-void SymbolLibraryItem::enterEvent(QEnterEvent *event)
+void SymbolLibraryItem::enterEvent(QEvent *event)
 {
     Q_UNUSED(event)
     m_isHovered = true;

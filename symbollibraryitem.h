@@ -123,7 +123,7 @@ protected:
      * @brief 重写进入事件
      * @param event 进入事件
      */
-    void enterEvent(QEnterEvent *event) override;
+    void enterEvent(QEvent *event) override;
     
     /**
      * @brief 重写离开事件

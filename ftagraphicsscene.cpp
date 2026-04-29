@@ -9,6 +9,8 @@
 #include <QMimeData>
 #include <QDataStream>
 #include <QPainter>
+#include <QtMath>
+#include <cmath>
 
 FTAGraphicsScene::FTAGraphicsScene(QObject *parent)
     : QGraphicsScene(parent)
@@ -241,10 +243,10 @@ void FTAGraphicsScene::drawBackground(QPainter *painter, const QRectF &exposed)
     qreal bottom = exposed.bottom();
     
     // 对齐到网格
-    left = qFloor(left / gridSize) * gridSize;
-    right = qCeil(right / gridSize) * gridSize;
-    top = qFloor(top / gridSize) * gridSize;
-    bottom = qCeil(bottom / gridSize) * gridSize;
+    left = std::floor(left / gridSize) * gridSize;
+    right = std::ceil(right / gridSize) * gridSize;
+    top = std::floor(top / gridSize) * gridSize;
+    bottom = std::ceil(bottom / gridSize) * gridSize;
     
     // 绘制垂直线
     for (qreal x = left; x <= right; x += gridSize) {

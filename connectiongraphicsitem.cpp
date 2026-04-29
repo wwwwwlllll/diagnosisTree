@@ -3,6 +3,11 @@
 #include <QGraphicsScene>
 #include <QPainterPath>
 #include <QtMath>
+#include <cmath>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 ConnectionGraphicsItem::ConnectionGraphicsItem(EventGraphicsItem *parentItem,
                                                 EventGraphicsItem *childItem,
