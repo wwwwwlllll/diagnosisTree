@@ -1,10 +1,12 @@
 #include "widget.h"
 #include "projectmanager.h"
 #include "mainworkspace.h"
+#include "qualitativeanalysisdialog.h"
 
 Widget::Widget(QWidget *parent)
     : QMainWindow(parent)
     , m_fileMenu(nullptr)
+    , m_analysisMenu(nullptr)
     , m_newProjectAction(nullptr)
     , m_openProjectAction(nullptr)
     , m_saveProjectAction(nullptr)
@@ -12,6 +14,7 @@ Widget::Widget(QWidget *parent)
     , m_closeProjectAction(nullptr)
     , m_editProjectInfoAction(nullptr)
     , m_exitAction(nullptr)
+    , m_qualitativeAnalysisAction(nullptr)
     , m_projectNameLabel(nullptr)
     , m_modifiedLabel(nullptr)
     , m_mainWorkspace(nullptr)
@@ -205,6 +208,21 @@ void Widget::onProjectError(const QString &errorMessage)
     statusBar()->showMessage(tr("Error: %1").arg(errorMessage), 5000);
 }
 
+void Widget::onQualitativeAnalysis()
+{
+    ProjectManager &pm = ProjectManager::instance();
+    
+    if (!pm.hasCurrentProject()) {
+        QMessageBox::information(this, tr("Information"), 
+            tr("Please open a project first before performing analysis."));
+        return;
+    }
+    
+    QualitativeAnalysisDialog dialog(this);
+    dialog.setProjectAndAnalyze(pm.currentProject());
+    dialog.exec();
+}
+
 void Widget::createActions()
 {
     m_newProjectAction = new QAction(tr("&New Project"), this);
@@ -239,6 +257,14 @@ void Widget::createActions()
     m_exitAction->setShortcut(QKeySequence::Quit);
     m_exitAction->setStatusTip(tr("Exit the application"));
     connect(m_exitAction, &QAction::triggered, this, &Widget::onExit);
+    
+    // 分析菜单动作
+    m_qualitativeAnalysisAction = new QAction(tr("&Qualitative Analysis..."), this);
+    m_qualitativeAnalysisAction->setShortcut(QKeySequence("F6"));
+    m_qualitativeAnalysisAction->setStatusTip(
+        tr("Perform qualitative analysis: minimal cut sets, structural importance, etc."));
+    connect(m_qualitativeAnalysisAction, &QAction::triggered, 
+            this, &Widget::onQualitativeAnalysis);
 }
 
 void Widget::createMenus()
@@ -254,6 +280,10 @@ void Widget::createMenus()
     m_fileMenu->addAction(m_editProjectInfoAction);
     m_fileMenu->addSeparator();
     m_fileMenu->addAction(m_exitAction);
+    
+    // 分析菜单
+    m_analysisMenu = menuBar()->addMenu(tr("&Analysis"));
+    m_analysisMenu->addAction(m_qualitativeAnalysisAction);
 }
 
 void Widget::createStatusBar()
@@ -294,6 +324,7 @@ void Widget::updateActions()
     m_saveProjectAsAction->setEnabled(hasProject);
     m_closeProjectAction->setEnabled(hasProject);
     m_editProjectInfoAction->setEnabled(hasProject);
+    m_qualitativeAnalysisAction->setEnabled(hasProject);
 }
 
 void Widget::createCentralWidget()

@@ -1,4 +1,4 @@
-QT       += core gui
+QT       += core gui charts printsupport
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -28,6 +28,8 @@ SOURCES += \
     projectinfodialog.cpp \
     projectmanager.cpp \
     propertypanel.cpp \
+    qualitativeanalysis.cpp \
+    qualitativeanalysisdialog.cpp \
     symbollibraryitem.cpp \
     symbollibrarypanel.cpp \
     widget.cpp
@@ -44,6 +46,8 @@ HEADERS += \
     projectinfodialog.h \
     projectmanager.h \
     propertypanel.h \
+    qualitativeanalysis.h \
+    qualitativeanalysisdialog.h \
     symbollibraryitem.h \
     symbollibrarypanel.h \
     widget.h
