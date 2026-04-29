@@ -4,22 +4,27 @@
 #include <QDialog>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QSplitter>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QLabel>
 #include <QGroupBox>
 #include <QTextEdit>
+#include <QChart>
 #include <QChartView>
 #include <QBarSeries>
 #include <QBarSet>
 #include <QBarCategoryAxis>
 #include <QValueAxis>
 #include <QHorizontalBarSeries>
+#include <QAbstractAxis>
 #include <QSharedPointer>
 
 #include "qualitativeanalysis.h"
 #include "project.h"
+
+QT_CHARTS_USE_NAMESPACE
 
 /**
  * @brief 定性分析结果展示对话框
