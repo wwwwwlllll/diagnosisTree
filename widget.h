@@ -29,6 +29,7 @@ private slots:
     void onCloseProject();
     void onEditProjectInfo();
     void onExit();
+    void onQualitativeAnalysis();
     void onProjectCreated();
     void onProjectOpened();
     void onProjectSaved();
@@ -47,6 +48,7 @@ private:
     void updateActions();
 
     QMenu *m_fileMenu;
+    QMenu *m_analysisMenu;
     
     QAction *m_newProjectAction;
     QAction *m_openProjectAction;
@@ -55,6 +57,7 @@ private:
     QAction *m_closeProjectAction;
     QAction *m_editProjectInfoAction;
     QAction *m_exitAction;
+    QAction *m_qualitativeAnalysisAction;
     
     QLabel *m_projectNameLabel;
     QLabel *m_modifiedLabel;
