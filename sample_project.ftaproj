@@ -1,0 +1,127 @@
+{
+    "events": [
+        {
+            "childEventIds": [
+                "event-002",
+                "event-003"
+            ],
+            "description": "设备无法正常运行的顶层故障事件",
+            "gateType": "OR",
+            "id": "event-001",
+            "name": "设备故障",
+            "positionX": 400.0,
+            "positionY": 50.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "TopEvent"
+        },
+        {
+            "childEventIds": [
+                "event-004",
+                "event-005"
+            ],
+            "description": "电源系统相关故障",
+            "gateType": "AND",
+            "id": "event-002",
+            "name": "电源系统故障",
+            "positionX": 200.0,
+            "positionY": 200.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "IntermediateEvent"
+        },
+        {
+            "childEventIds": [
+                "event-006",
+                "event-007",
+                "event-008"
+            ],
+            "description": "控制系统相关故障",
+            "gateType": "OR",
+            "id": "event-003",
+            "name": "控制系统故障",
+            "positionX": 600.0,
+            "positionY": 200.0,
+            "probability": 0.0,
+            "probabilityUnit": "",
+            "type": "IntermediateEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "外部电源输入中断",
+            "gateType": "OR",
+            "id": "event-004",
+            "name": "外部电源中断",
+            "positionX": 100.0,
+            "positionY": 350.0,
+            "probability": 0.001,
+            "probabilityUnit": "1/h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "内部电源转换模块故障",
+            "gateType": "OR",
+            "id": "event-005",
+            "name": "电源模块故障",
+            "positionX": 300.0,
+            "positionY": 350.0,
+            "probability": 0.0005,
+            "probabilityUnit": "1/h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "主控制器硬件故障",
+            "gateType": "OR",
+            "id": "event-006",
+            "name": "控制器硬件故障",
+            "positionX": 500.0,
+            "positionY": 350.0,
+            "probability": 0.0002,
+            "probabilityUnit": "1/h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "控制软件运行异常",
+            "gateType": "OR",
+            "id": "event-007",
+            "name": "软件异常",
+            "positionX": 650.0,
+            "positionY": 350.0,
+            "probability": 0.0001,
+            "probabilityUnit": "1/h",
+            "type": "BasicEvent"
+        },
+        {
+            "childEventIds": [],
+            "description": "传感器输入信号异常",
+            "gateType": "OR",
+            "id": "event-008",
+            "name": "传感器故障",
+            "positionX": 780.0,
+            "positionY": 350.0,
+            "probability": 0.0003,
+            "probabilityUnit": "1/h",
+            "type": "BasicEvent"
+        }
+    ],
+    "equipmentInfo": {
+        "model": "XZ-2024",
+        "name": "智能工业控制器",
+        "serial": "SN-2024-00001"
+    },
+    "fileFormatVersion": "1.0",
+    "projectInfo": {
+        "author": "工程师张三",
+        "company": "某科技有限公司",
+        "createdAt": "2026-04-29T10:00:00",
+        "description": "这是一个智能工业控制器的故障树分析样例项目，用于演示FTA系统的基本功能。",
+        "id": "proj-abc123def456",
+        "modifiedAt": "2026-04-29T14:30:00",
+        "name": "智能工业控制器故障分析",
+        "version": "1.0"
+    },
+    "topEventId": "event-001"
+}
