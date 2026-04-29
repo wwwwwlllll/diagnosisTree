@@ -1,0 +1,453 @@
+#include "ftagraphicsscene.h"
+#include <QApplication>
+#include <QGraphicsSceneMouseEvent>
+#include <QGraphicsLineItem>
+#include <QKeyEvent>
+#include <QMessageBox>
+#include <QUuid>
+
+FTAGraphicsScene::FTAGraphicsScene(QObject *parent)
+    : QGraphicsScene(parent)
+    , m_project(nullptr)
+    , m_contextMenu(nullptr)
+    , m_addEventMenu(nullptr)
+    , m_addTopEventAction(nullptr)
+    , m_addIntermediateEventAction(nullptr)
+    , m_addBasicEventAction(nullptr)
+    , m_addUndevelopedEventAction(nullptr)
+    , m_deleteAction(nullptr)
+    , m_editAction(nullptr)
+    , m_connectAction(nullptr)
+    , m_disconnectAction(nullptr)
+    , m_isConnecting(false)
+    , m_tempConnectionLine(nullptr)
+{
+    // 设置场景大小
+    setSceneRect(-400, -400, 1200, 1200);
+    
+    // 设置背景
+    setBackgroundBrush(QBrush(QColor(250, 250, 250)));
+    
+    // 初始化右键菜单
+    initContextMenu();
+    
+    // 连接选择变化信号
+    connect(this, &QGraphicsScene::selectionChanged,
+            this, &FTAGraphicsScene::selectionChanged);
+}
+
+FTAGraphicsScene::~FTAGraphicsScene()
+{
+    // 清理连接线
+    qDeleteAll(m_connectionItems);
+    m_connectionItems.clear();
+    
+    // 清理事件项（由场景自动管理，但映射需要清理）
+    m_eventItems.clear();
+    
+    // 清理菜单
+    delete m_contextMenu;
+}
+
+void FTAGraphicsScene::setProject(const QSharedPointer<Project> &project)
+{
+    m_project = project;
+    refreshScene();
+}
+
+void FTAGraphicsScene::clearProject()
+{
+    m_project.clear();
+    
+    // 清理所有图形项
+    clear();
+    m_eventItems.clear();
+    qDeleteAll(m_connectionItems);
+    m_connectionItems.clear();
+}
+
+void FTAGraphicsScene::refreshScene()
+{
+    // 先清理
+    clear();
+    m_eventItems.clear();
+    qDeleteAll(m_connectionItems);
+    m_connectionItems.clear();
+    
+    if (!m_project) {
+        return;
+    }
+    
+    // 添加所有事件
+    QMap<QString, QSharedPointer<Event>> events = m_project->events();
+    QMapIterator<QString, QSharedPointer<Event>> it(events);
+    while (it.hasNext()) {
+        it.next();
+        addEventItem(it.value());
+    }
+    
+    // 创建所有连接线
+    createAllConnections();
+}
+
+EventGraphicsItem* FTAGraphicsScene::addEventItem(QSharedPointer<Event> event)
+{
+    if (!event) {
+        return nullptr;
+    }
+    
+    // 检查是否已存在
+    if (m_eventItems.contains(event->id())) {
+        return m_eventItems[event->id()];
+    }
+    
+    // 创建新的事件图形项
+    EventGraphicsItem *item = new EventGraphicsItem(event);
+    
+    // 添加到场景
+    addItem(item);
+    
+    // 添加到映射
+    m_eventItems[event->id()] = item;
+    
+    // 连接信号
+    connect(item, &EventGraphicsItem::doubleClicked,
+            this, &FTAGraphicsScene::onEventItemDoubleClicked);
+    connect(item, &EventGraphicsItem::deleteRequested,
+            this, &FTAGraphicsScene::onEventItemDeleteRequested);
+    connect(item, &EventGraphicsItem::editRequested,
+            this, &FTAGraphicsScene::onEventItemEditRequested);
+    
+    return item;
+}
+
+void FTAGraphicsScene::removeEventItem(const QString &eventId)
+{
+    if (!m_eventItems.contains(eventId)) {
+        return;
+    }
+    
+    // 获取事件项
+    EventGraphicsItem *item = m_eventItems[eventId];
+    
+    // 从映射中移除
+    m_eventItems.remove(eventId);
+    
+    // 移除相关的连接线
+    QList<ConnectionGraphicsItem*> itemsToRemove;
+    for (ConnectionGraphicsItem *conn : m_connectionItems) {
+        if (conn->parentEventId() == eventId || conn->childEventId() == eventId) {
+            itemsToRemove.append(conn);
+        }
+    }
+    
+    for (ConnectionGraphicsItem *conn : itemsToRemove) {
+        m_connectionItems.removeOne(conn);
+        removeItem(conn);
+        delete conn;
+    }
+    
+    // 从场景移除并删除
+    removeItem(item);
+    delete item;
+}
+
+EventGraphicsItem* FTAGraphicsScene::eventItem(const QString &eventId) const
+{
+    return m_eventItems.value(eventId, nullptr);
+}
+
+QString FTAGraphicsScene::selectedEventId() const
+{
+    QList<QGraphicsItem*> selectedItems = this->selectedItems();
+    for (QGraphicsItem *item : selectedItems) {
+        EventGraphicsItem *eventItem = qgraphicsitem_cast<EventGraphicsItem*>(item);
+        if (eventItem) {
+            return eventItem->eventId();
+        }
+    }
+    return QString();
+}
+
+void FTAGraphicsScene::startConnection(const QString &parentEventId)
+{
+    if (!m_eventItems.contains(parentEventId)) {
+        return;
+    }
+    
+    m_isConnecting = true;
+    m_connectingParentId = parentEventId;
+    
+    // 创建临时连接线
+    EventGraphicsItem *parentItem = m_eventItems[parentEventId];
+    m_connectionStartPos = parentItem->pos() + QPointF(0, 30);  // 底部中心
+    m_tempConnectionLine = new QGraphicsLineItem(
+        QLineF(m_connectionStartPos, m_connectionStartPos)
+    );
+    m_tempConnectionLine->setPen(QPen(Qt::blue, 2, Qt::DashLine));
+    addItem(m_tempConnectionLine);
+}
+
+void FTAGraphicsScene::endConnection()
+{
+    m_isConnecting = false;
+    m_connectingParentId.clear();
+    
+    // 移除临时连接线
+    if (m_tempConnectionLine) {
+        removeItem(m_tempConnectionLine);
+        delete m_tempConnectionLine;
+        m_tempConnectionLine = nullptr;
+    }
+}
+
+void FTAGraphicsScene::cancelConnection()
+{
+    endConnection();
+}
+
+void FTAGraphicsScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
+{
+    if (m_isConnecting) {
+        // 在连接模式下，检查是否点击了事件项
+        QGraphicsItem *item = itemAt(event->scenePos(), QTransform());
+        if (item) {
+            EventGraphicsItem *eventItem = qgraphicsitem_cast<EventGraphicsItem*>(item);
+            if (eventItem && eventItem->eventId() != m_connectingParentId) {
+                // 发出连接创建信号
+                emit connectionCreated(m_connectingParentId, eventItem->eventId());
+            }
+        }
+        endConnection();
+        return;
+    }
+    
+    QGraphicsScene::mousePressEvent(event);
+}
+
+void FTAGraphicsScene::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
+{
+    if (m_isConnecting && m_tempConnectionLine) {
+        // 更新临时连接线
+        QLineF line(m_connectionStartPos, event->scenePos());
+        m_tempConnectionLine->setLine(line);
+    }
+    
+    QGraphicsScene::mouseMoveEvent(event);
+}
+
+void FTAGraphicsScene::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
+{
+    QGraphicsScene::mouseReleaseEvent(event);
+    
+    // 检查是否有移动操作，标记场景已修改
+    if (event->button() == Qt::LeftButton) {
+        QList<QGraphicsItem*> selectedItems = this->selectedItems();
+        for (QGraphicsItem *item : selectedItems) {
+            EventGraphicsItem *eventItem = qgraphicsitem_cast<EventGraphicsItem*>(item);
+            if (eventItem) {
+                emit sceneModified();
+                break;
+            }
+        }
+    }
+}
+
+void FTAGraphicsScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
+{
+    if (!m_project) {
+        return;
+    }
+    
+    m_contextMenuPos = event->scenePos();
+    
+    // 检查点击的位置
+    QGraphicsItem *item = itemAt(event->scenePos(), QTransform());
+    bool clickedOnEvent = false;
+    bool clickedOnConnection = false;
+    
+    if (item) {
+        EventGraphicsItem *eventItem = qgraphicsitem_cast<EventGraphicsItem*>(item);
+        ConnectionGraphicsItem *connItem = qgraphicsitem_cast<ConnectionGraphicsItem*>(item);
+        
+        if (eventItem) {
+            clickedOnEvent = true;
+            // 确保点击的项被选中
+            clearSelection();
+            eventItem->setSelected(true);
+        } else if (connItem) {
+            clickedOnConnection = true;
+        }
+    }
+    
+    // 更新菜单状态
+    m_addEventMenu->setEnabled(true);
+    m_deleteAction->setEnabled(clickedOnEvent);
+    m_editAction->setEnabled(clickedOnEvent);
+    m_connectAction->setEnabled(clickedOnEvent);
+    m_disconnectAction->setEnabled(clickedOnConnection);
+    
+    // 显示菜单
+    m_contextMenu->exec(event->screenPos());
+}
+
+void FTAGraphicsScene::selectionChanged()
+{
+    QString selectedId = selectedEventId();
+    if (!selectedId.isEmpty()) {
+        emit eventSelected(selectedId);
+    }
+}
+
+void FTAGraphicsScene::onEventItemDoubleClicked(const QString &eventId)
+{
+    emit eventDoubleClicked(eventId);
+}
+
+void FTAGraphicsScene::onEventItemDeleteRequested(const QString &eventId)
+{
+    emit deleteEventRequested(eventId);
+}
+
+void FTAGraphicsScene::onEventItemEditRequested(const QString &eventId)
+{
+    emit editEventRequested(eventId);
+}
+
+void FTAGraphicsScene::onAddTopEvent()
+{
+    emit addEventRequested(m_contextMenuPos);
+    // 这里可以传递事件类型，但简化起见，由接收者处理
+}
+
+void FTAGraphicsScene::onAddIntermediateEvent()
+{
+    emit addEventRequested(m_contextMenuPos);
+}
+
+void FTAGraphicsScene::onAddBasicEvent()
+{
+    emit addEventRequested(m_contextMenuPos);
+}
+
+void FTAGraphicsScene::onAddUndevelopedEvent()
+{
+    emit addEventRequested(m_contextMenuPos);
+}
+
+void FTAGraphicsScene::onDeleteSelected()
+{
+    QString selectedId = selectedEventId();
+    if (!selectedId.isEmpty()) {
+        emit deleteEventRequested(selectedId);
+    }
+}
+
+void FTAGraphicsScene::onEditSelected()
+{
+    QString selectedId = selectedEventId();
+    if (!selectedId.isEmpty()) {
+        emit editEventRequested(selectedId);
+    }
+}
+
+void FTAGraphicsScene::onConnectEvents()
+{
+    QString selectedId = selectedEventId();
+    if (!selectedId.isEmpty()) {
+        startConnection(selectedId);
+    }
+}
+
+void FTAGraphicsScene::onDisconnectEvents()
+{
+    // 简化处理：断开连接操作
+    // 实际实现需要知道要断开哪个连接
+}
+
+void FTAGraphicsScene::initContextMenu()
+{
+    m_contextMenu = new QMenu();
+    
+    // 添加事件子菜单
+    m_addEventMenu = m_contextMenu->addMenu(tr("Add Event"));
+    
+    m_addTopEventAction = m_addEventMenu->addAction(tr("Top Event"));
+    m_addIntermediateEventAction = m_addEventMenu->addAction(tr("Intermediate Event"));
+    m_addBasicEventAction = m_addEventMenu->addAction(tr("Basic Event"));
+    m_addUndevelopedEventAction = m_addEventMenu->addAction(tr("Undeveloped Event"));
+    
+    m_contextMenu->addSeparator();
+    
+    m_editAction = m_contextMenu->addAction(tr("Edit"));
+    m_deleteAction = m_contextMenu->addAction(tr("Delete"));
+    
+    m_contextMenu->addSeparator();
+    
+    m_connectAction = m_contextMenu->addAction(tr("Connect to..."));
+    m_disconnectAction = m_contextMenu->addAction(tr("Disconnect"));
+    
+    // 连接菜单动作
+    connect(m_addTopEventAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onAddTopEvent);
+    connect(m_addIntermediateEventAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onAddIntermediateEvent);
+    connect(m_addBasicEventAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onAddBasicEvent);
+    connect(m_addUndevelopedEventAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onAddUndevelopedEvent);
+    connect(m_editAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onEditSelected);
+    connect(m_deleteAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onDeleteSelected);
+    connect(m_connectAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onConnectEvents);
+    connect(m_disconnectAction, &QAction::triggered,
+            this, &FTAGraphicsScene::onDisconnectEvents);
+}
+
+void FTAGraphicsScene::createAllConnections()
+{
+    if (!m_project) {
+        return;
+    }
+    
+    // 遍历所有事件，创建连接线
+    QMap<QString, QSharedPointer<Event>> events = m_project->events();
+    QMapIterator<QString, QSharedPointer<Event>> it(events);
+    while (it.hasNext()) {
+        it.next();
+        createConnectionsForEvent(it.value());
+    }
+}
+
+void FTAGraphicsScene::createConnectionsForEvent(QSharedPointer<Event> event)
+{
+    if (!event) {
+        return;
+    }
+    
+    // 检查事件是否有父项
+    QList<QString> childIds = event->childEventIds();
+    for (const QString &childId : childIds) {
+        // 检查子事件是否存在
+        if (!m_eventItems.contains(event->id()) || !m_eventItems.contains(childId)) {
+            continue;
+        }
+        
+        // 创建连接线
+        EventGraphicsItem *parentItem = m_eventItems[event->id()];
+        EventGraphicsItem *childItem = m_eventItems[childId];
+        
+        ConnectionGraphicsItem *conn = new ConnectionGraphicsItem(parentItem, childItem);
+        addItem(conn);
+        m_connectionItems.append(conn);
+    }
+}
+
+void FTAGraphicsScene::updateConnections()
+{
+    for (ConnectionGraphicsItem *conn : m_connectionItems) {
+        conn->updatePosition();
+    }
+}
